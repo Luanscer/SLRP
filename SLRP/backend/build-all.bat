@@ -36,7 +36,9 @@ set npm_config_cache=%WORKSPACE%\.tools\npm-cache
 if exist "%FRONTEND%\leisure-web-user\package.json" (
     echo [用户端] npm install ^&^& vite build ...
     pushd "%FRONTEND%\leisure-web-user"
-    if not exist node_modules call npm install --ignore-scripts --registry=https://registry.npmmirror.com
+    REM 用 node_modules\.bin\vite.cmd 判断依赖是否完整：只判断 node_modules 目录存在是不够的，
+    REM 安装被中断时目录在、但 .bin 下的可执行入口没生成，此时 npx vite 会报 'vite' is not recognized
+    if not exist node_modules\.bin\vite.cmd call npm install --ignore-scripts --registry=https://registry.npmmirror.com
     call npx vite build
     popd
     echo.
@@ -45,7 +47,7 @@ if exist "%FRONTEND%\leisure-web-user\package.json" (
 if exist "%FRONTEND%\leisure-web-admin\package.json" (
     echo [后台端] npm install ^&^& vite build ...
     pushd "%FRONTEND%\leisure-web-admin"
-    if not exist node_modules call npm install --ignore-scripts --registry=https://registry.npmmirror.com
+    if not exist node_modules\.bin\vite.cmd call npm install --ignore-scripts --registry=https://registry.npmmirror.com
     call npx vite build
     popd
     echo.

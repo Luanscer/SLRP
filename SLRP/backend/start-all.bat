@@ -61,17 +61,17 @@ call :wait_port 8080 "gateway" 120
 
 REM ---------- 6. 前端 ----------
 echo [6/6] 启动前端 ...
-if exist "%FRONTEND%\leisure-web-user\node_modules" (
+if exist "%FRONTEND%\leisure-web-user\node_modules\.bin\vite.cmd" (
     start "SLRP-Web-User" cmd /c "cd /d %FRONTEND%\leisure-web-user && npx vite --host 127.0.0.1 > %LOGS%\web-user.log 2>&1"
     echo       用户端 http://localhost:5173
 ) else (
-    echo       [跳过] leisure-web-user 未安装依赖，请先 cd SLRP\frontend\leisure-web-user 然后 npm install
+    echo       [跳过] leisure-web-user 依赖未装好，请先 cd SLRP\frontend\leisure-web-user 然后 npm install
 )
-if exist "%FRONTEND%\leisure-web-admin\node_modules" (
+if exist "%FRONTEND%\leisure-web-admin\node_modules\.bin\vite.cmd" (
     start "SLRP-Web-Admin" cmd /c "cd /d %FRONTEND%\leisure-web-admin && npx vite --host 127.0.0.1 > %LOGS%\web-admin.log 2>&1"
     echo       后台端 http://localhost:5174
 ) else (
-    echo       [跳过] leisure-web-admin 未安装依赖
+    echo       [跳过] leisure-web-admin 依赖未装好，请先 cd SLRP\frontend\leisure-web-admin 然后 npm install
 )
 
 echo.

@@ -269,5 +269,7 @@ SLRP/
 - 支付为**模拟网关**，保留 `PaymentGateway` 接口便于替换真实渠道
 - 图片存本地磁盘并做静态资源映射，未接入 OSS
 - 距离计算用 Haversine 公式，未接入地图服务
-- `settings.xml` 是本工作区的 Maven 配置（本地仓库指向 `.m2repo`，镜像用阿里云）。
-  若你的机器能正常写全局仓库，可忽略它直接 `mvn` 构建
+- `settings.xml` 是本工作区的 Maven 配置：`localRepository` 用相对路径 `../../.m2repo`
+  指向工作区根下的 `.m2repo`（打包后无需改盘符），镜像用阿里云。
+  **必须在 `SLRP/backend` 目录下执行 `mvn -s settings.xml`**，在子模块目录执行会解析到别处并重新下载依赖。
+  若你的机器能正常写全局仓库，也可忽略它直接 `mvn` 构建

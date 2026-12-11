@@ -1,8 +1,12 @@
 <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
-  <!-- 工作区专属 Maven 设置：全局 D:\maven-repo 在本会话不可写，故指向工作区本地仓库 -->
-  <localRepository>D:\bishe\.m2repo</localRepository>
+  <!-- 工作区专属 Maven 设置：全局 D:\maven-repo 在本机不可写，故使用工作区内的本地仓库。
+       路径写成相对形式（相对本文件所在目录 SLRP/backend 的上一级上两级 = 工作区根），
+       这样整个工作区可以搬到任意盘符/目录而不必改配置。
+       注意：必须在 SLRP/backend 目录下执行 mvn（build-all.bat 与 README 都是这样做的）；
+       若在子模块目录里直接执行，会解析到别的位置并重新下载依赖。 -->
+  <localRepository>../../.m2repo</localRepository>
 
   <mirrors>
     <mirror>
