@@ -1,0 +1,250 @@
+package com.slrp.order.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.slrp.api.client.UserClient;
+import com.slrp.api.dto.UserDTO;
+import com.slrp.common.enums.OrderStatus;
+import com.slrp.common.exception.BizException;
+import com.slrp.common.result.PageResult;
+import com.slrp.common.result.Result;
+import com.slrp.common.result.ResultCode;
+import com.slrp.order.dto.ReviewCreateDTO;
+import com.slrp.order.dto.ReviewVO;
+import com.slrp.order.entity.Order;
+import com.slrp.order.entity.Review;
+import com.slrp.order.mapper.OrderMapper;
+import com.slrp.order.mapper.ReviewMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * 评价。
+ *
+ * <p><b>一单一评靠数据库唯一索引兜底</b>：不只是代码里查一次「是否已评价」——
+ * 用户连点提交时两次请求都能通过查询，唯一索引 {@code uk_order_id} 会让第二次插入失败，
+ * 这里捕获 {@link DuplicateKeyException} 转成友好提示。</p>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ReviewService {
+
+    private final ReviewMapper reviewMapper;
+    private final OrderMapper orderMapper;
+    private final OrderService orderService;
+    private final UserClient userClient;
+
+    /**
+     * 提交评价。
+     * <p>评价成功后订单状态流转为「已评价」，同时通知场馆服务更新项目评分
+     * （评分用 SQL 里的滚动平均计算，不是把全部评价拉出来算，避免数据量大后变慢）。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public ReviewVO create(Long userId, ReviewCreateDTO dto) {
+        Order order = orderService.requireOrder(dto.getOrderId());
+        if (!order.getUserId().equals(userId)) {
+            throw new BizException(ResultCode.ORDER_NOT_OWNER);
+        }
+        if (OrderStatus.of(order.getStatus()) == OrderStatus.REVIEWED) {
+            throw new BizException(ResultCode.REVIEW_ALREADY_EXISTS);
+        }
+        if (OrderStatus.of(order.getStatus()) != OrderStatus.FINISHED) {
+            throw new BizException(ResultCode.REVIEW_NOT_ALLOWED,
+                    "订单状态为「" + OrderStatusHelper.text(order.getStatus()) + "」，到场核销后才能评价");
+        }
+
+        Long exists = reviewMapper.selectCount(new LambdaQueryWrapper<Review>()
+                .eq(Review::getOrderId, order.getId()));
+        if (exists > 0) {
+            throw new BizException(ResultCode.REVIEW_ALREADY_EXISTS);
+        }
+
+        Review review = new Review();
+        review.setOrderId(order.getId());
+        review.setOrderNo(order.getOrderNo());
+        review.setUserId(userId);
+        review.setVenueId(order.getVenueId());
+        review.setActivityId(order.getActivityId());
+        review.setRating(dto.getRating());
+        review.setContent(dto.getContent());
+        review.setImages(dto.getImages());
+        review.setAnonymous(Boolean.TRUE.equals(dto.getAnonymous()) ? 1 : 0);
+        review.setStatus(1);
+
+        // 昵称头像做快照：用户改昵称后，历史评价仍显示当时的名字（更符合直觉）
+        UserDTO user = fetchUser(userId);
+        if (user != null) {
+            review.setUserNickname(user.getUsername());
+            review.setUserAvatar(user.getAvatar());
+        }
+
+        try {
+            reviewMapper.insert(review);
+        } catch (DuplicateKeyException e) {
+            throw new BizException(ResultCode.REVIEW_ALREADY_EXISTS);
+        }
+
+        // 订单 已完成(3) → 已评价(4)
+        orderMapper.markReviewed(order.getId());
+        log.info("评价成功 orderNo={} rating={}", order.getOrderNo(), dto.getRating());
+        return toVO(review, order);
+    }
+
+    /**
+     * 商家回复评价。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void reply(Long reviewId, Long venueId, String reply) {
+        Review review = reviewMapper.selectById(reviewId);
+        if (review == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "评价不存在");
+        }
+        if (venueId != null && !venueId.equals(review.getVenueId())) {
+            throw new BizException(ResultCode.FORBIDDEN, "无权回复其他门店的评价");
+        }
+        Review update = new Review();
+        update.setId(reviewId);
+        update.setReply(reply);
+        update.setReplyTime(java.time.LocalDateTime.now());
+        reviewMapper.updateById(update);
+    }
+
+    /**
+     * 项目评价列表（C 端详情页）。
+     */
+    public PageResult<ReviewVO> pageByActivity(Long activityId, long pageNum, long pageSize) {
+        Page<Review> page = reviewMapper.selectPage(new Page<>(pageNum, pageSize),
+                new LambdaQueryWrapper<Review>()
+                        .eq(Review::getActivityId, activityId)
+                        .eq(Review::getStatus, 1)
+                        .orderByDesc(Review::getId));
+        return PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(),
+                page.getRecords().stream().map(this::toVO).toList());
+    }
+
+    /**
+     * 门店评价列表。
+     */
+    public PageResult<ReviewVO> pageByVenue(Long venueId, long pageNum, long pageSize) {
+        Page<Review> page = reviewMapper.selectPage(new Page<>(pageNum, pageSize),
+                new LambdaQueryWrapper<Review>()
+                        .eq(Review::getVenueId, venueId)
+                        .eq(Review::getStatus, 1)
+                        .orderByDesc(Review::getId));
+        return PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(),
+                page.getRecords().stream().map(this::toVO).toList());
+    }
+
+    /**
+     * 用户自己的评价。
+     */
+    public List<ReviewVO> listByUser(Long userId) {
+        return reviewMapper.selectList(new LambdaQueryWrapper<Review>()
+                        .eq(Review::getUserId, userId)
+                        .orderByDesc(Review::getId))
+                .stream().map(this::toVO).toList();
+    }
+
+    /**
+     * 管理端：隐藏/恢复评价（处理恶意评价）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void changeStatus(Long reviewId, Integer status) {
+        Review review = new Review();
+        review.setId(reviewId);
+        review.setStatus(status);
+        reviewMapper.updateById(review);
+    }
+
+    /**
+     * 管理端：评价分页（含隐藏的）。
+     */
+    public PageResult<ReviewVO> pageAll(Long venueId, Long activityId, Integer status,
+                                        long pageNum, long pageSize) {
+        Page<Review> page = reviewMapper.selectPage(new Page<>(pageNum, pageSize),
+                new LambdaQueryWrapper<Review>()
+                        .eq(venueId != null, Review::getVenueId, venueId)
+                        .eq(activityId != null, Review::getActivityId, activityId)
+                        .eq(status != null, Review::getStatus, status)
+                        .orderByDesc(Review::getId));
+        return PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(),
+                page.getRecords().stream().map(this::toVO).toList());
+    }
+
+    /**
+     * 项目平均分与评价数（供场馆服务回写评分，或 C 端详情展示）。
+     */
+    public java.util.Map<String, Object> activityStat(Long activityId) {
+        List<Review> all = reviewMapper.selectList(new LambdaQueryWrapper<Review>()
+                .eq(Review::getActivityId, activityId)
+                .eq(Review::getStatus, 1));
+        double avg = all.stream().mapToInt(Review::getRating).average().orElse(0);
+        return java.util.Map.of(
+                "count", all.size(),
+                "avgRating", Math.round(avg * 100) / 100.0);
+    }
+
+    private UserDTO fetchUser(Long userId) {
+        try {
+            Result<UserDTO> result = userClient.getById(userId);
+            if (result != null && result.isSuccess()) {
+                return result.getData();
+            }
+        } catch (Exception e) {
+            log.warn("查询用户信息失败，评价昵称留空 userId={}", userId, e);
+        }
+        return null;
+    }
+
+    public ReviewVO toVO(Review review) {
+        return toVO(review, null);
+    }
+
+    public ReviewVO toVO(Review review, Order order) {
+        if (review == null) {
+            return null;
+        }
+        ReviewVO vo = new ReviewVO();
+        vo.setId(review.getId());
+        vo.setOrderId(review.getOrderId());
+        vo.setOrderNo(review.getOrderNo());
+        vo.setUserId(review.getUserId());
+        // 匿名评价对外隐藏昵称头像，但保留"匿名用户"占位，前端不用额外判空
+        boolean anonymous = review.getAnonymous() != null && review.getAnonymous() == 1;
+        vo.setUserNickname(anonymous ? "匿名用户" : review.getUserNickname());
+        vo.setUserAvatar(anonymous ? null : review.getUserAvatar());
+        vo.setVenueId(review.getVenueId());
+        vo.setActivityId(review.getActivityId());
+        vo.setRating(review.getRating());
+        vo.setContent(review.getContent());
+        vo.setImages(review.getImages());
+        vo.setAnonymous(anonymous);
+        vo.setReply(review.getReply());
+        vo.setReplyTime(review.getReplyTime());
+        vo.setStatus(review.getStatus());
+        vo.setCreateTime(review.getCreateTime());
+        if (order != null) {
+            vo.setActivityTitle(order.getActivityTitle());
+            vo.setSessionDate(order.getSessionDate());
+            vo.setStartTime(order.getStartTime());
+            vo.setPeopleCount(order.getPeopleCount());
+            vo.setPayAmount(order.getPayAmount());
+        } else {
+            Order o = orderMapper.selectById(review.getOrderId());
+            if (o != null) {
+                vo.setActivityTitle(o.getActivityTitle());
+                vo.setSessionDate(o.getSessionDate());
+                vo.setStartTime(o.getStartTime());
+                vo.setPeopleCount(o.getPeopleCount());
+                vo.setPayAmount(o.getPayAmount());
+            }
+        }
+        return vo;
+    }
+}

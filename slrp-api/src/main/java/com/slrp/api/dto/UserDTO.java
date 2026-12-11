@@ -37,6 +37,9 @@ public class UserDTO implements Serializable {
     /** 会员等级 0 普通 1 银卡 2 金卡 */
     private Integer memberLevel;
 
+    /** 会员折扣率（0.98 表示 98 折），下单试算时直接乘 */
+    private BigDecimal discount;
+
     /** 累计消费金额 */
     private BigDecimal totalConsume;
 

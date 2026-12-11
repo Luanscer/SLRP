@@ -228,6 +228,8 @@ public class UserService {
                 .role(user.getRole())
                 .status(user.getStatus())
                 .memberLevel(member == null ? 0 : member.getLevel())
+                .discount(member == null || member.getDiscount() == null
+                        ? BigDecimal.ONE : member.getDiscount())
                 .totalConsume(member == null ? BigDecimal.ZERO : member.getTotalConsume())
                 .createTime(user.getCreateTime())
                 .build();

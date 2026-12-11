@@ -131,6 +131,20 @@ public class VenueService {
 
     /* ==================== B 端维护 ==================== */
 
+    /**
+     * 商家名下门店 ID 列表（供 order-service 按商家筛订单）。
+     * <p>只返回 ID：交易服务不需要门店详情，传整个对象既浪费带宽又扩大耦合面。</p>
+     */
+    public List<Long> listVenueIdsByMerchant(Long merchantId) {
+        if (merchantId == null) {
+            return List.of();
+        }
+        return venueMapper.selectList(new LambdaQueryWrapper<Venue>()
+                        .select(Venue::getId)
+                        .eq(Venue::getMerchantId, merchantId))
+                .stream().map(Venue::getId).toList();
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public Long save(VenueSaveDTO dto) {
         Merchant merchant = merchantMapper.selectById(dto.getMerchantId());

@@ -1,8 +1,11 @@
 package com.slrp.venue.controller;
 
+import com.slrp.api.dto.RefundCalcDTO;
 import com.slrp.api.dto.SessionDTO;
 import com.slrp.api.dto.StockChangeDTO;
 import com.slrp.common.result.Result;
+import com.slrp.venue.service.ActivityService;
+import com.slrp.venue.service.RefundRuleService;
 import com.slrp.venue.service.SessionService;
 import com.slrp.venue.service.VenueService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -31,6 +36,8 @@ public class InnerVenueController {
 
     private final SessionService sessionService;
     private final VenueService venueService;
+    private final ActivityService activityService;
+    private final RefundRuleService refundRuleService;
 
     @Operation(summary = "查询场次（下单前校验）")
     @GetMapping("/session/{id}")
@@ -68,5 +75,49 @@ public class InnerVenueController {
     public Result<Boolean> increaseOrderCount(@RequestParam("venueId") Long venueId) {
         venueService.increaseOrderCount(venueId);
         return Result.success(Boolean.TRUE);
+    }
+
+    @Operation(summary = "计算退款金额", description = "规则引擎只在场馆服务一处，交易服务远程调用避免口径漂移")
+    @GetMapping("/refund/calculate")
+    public Result<RefundCalcDTO> calculateRefund(@RequestParam("activityId") Long activityId,
+                                                 @RequestParam("venueId") Long venueId,
+                                                 @RequestParam("payAmount") BigDecimal payAmount,
+                                                 @RequestParam("sessionTime") String sessionTime) {
+        LocalDateTime time = LocalDateTime.parse(sessionTime);
+        RefundRuleService.RefundCalc calc =
+                refundRuleService.calculate(activityId, venueId, payAmount, time, LocalDateTime.now());
+        return Result.success(RefundCalcDTO.builder()
+                .feeAmount(calc.feeAmount())
+                .refundAmount(calc.refundAmount())
+                .feeRate(calc.feeRate())
+                .ruleId(calc.ruleId())
+                .ruleName(calc.ruleName())
+                .hoursBefore(calc.hoursBefore())
+                .ruleSnapshot(calc.ruleName() + "（提前 " + calc.hoursBefore() + " 小时，扣费 "
+                        + calc.feeRate().multiply(new BigDecimal("100")).stripTrailingZeros().toPlainString() + "%）")
+                .build());
+    }
+
+    @Operation(summary = "订单支付成功统计", description = "累加项目销量与门店成交单数")
+    @PostMapping("/stat/order-paid")
+    public Result<Boolean> increaseOrderPaid(@RequestParam("activityId") Long activityId,
+                                             @RequestParam("venueId") Long venueId,
+                                             @RequestParam("count") Integer count) {
+        activityService.increaseSold(activityId, count);
+        venueService.increaseOrderCount(venueId);
+        return Result.success(Boolean.TRUE);
+    }
+
+    @Operation(summary = "获取退改说明文案")
+    @GetMapping("/refund/describe")
+    public Result<String> refundRuleText(@RequestParam("activityId") Long activityId,
+                                         @RequestParam("venueId") Long venueId) {
+        return Result.success(refundRuleService.describe(activityId, venueId));
+    }
+
+    @Operation(summary = "查询商家名下门店 ID", description = "交易服务按商家筛订单时需要")
+    @GetMapping("/venue/ids-by-merchant")
+    public Result<List<Long>> listVenueIdsByMerchant(@RequestParam("merchantId") Long merchantId) {
+        return Result.success(venueService.listVenueIdsByMerchant(merchantId));
     }
 }

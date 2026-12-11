@@ -12,9 +12,11 @@ import com.slrp.venue.dto.SessionVO;
 import com.slrp.venue.entity.Activity;
 import com.slrp.venue.entity.Session;
 import com.slrp.venue.entity.SessionTemplate;
+import com.slrp.venue.entity.Venue;
 import com.slrp.venue.mapper.ActivityMapper;
 import com.slrp.venue.mapper.SessionMapper;
 import com.slrp.venue.mapper.SessionTemplateMapper;
+import com.slrp.venue.mapper.VenueMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -63,6 +65,7 @@ public class SessionService {
     private final SessionMapper sessionMapper;
     private final SessionTemplateMapper templateMapper;
     private final ActivityMapper activityMapper;
+    private final VenueMapper venueMapper;
 
     /* ==================== C 端：场次日历 ==================== */
 
@@ -119,6 +122,12 @@ public class SessionService {
         if (activity != null) {
             dto.setActivityTitle(activity.getTitle());
             dto.setDurationMinutes(activity.getDurationMinutes());
+        }
+        // 订单表里 venue_name 是 NOT NULL 的快照字段，这里必须补上，
+        // 否则下单插入会直接报 Field 'venue_name' doesn't have a default value
+        Venue venue = venueMapper.selectById(session.getVenueId());
+        if (venue != null) {
+            dto.setVenueName(venue.getVenueName());
         }
         return dto;
     }

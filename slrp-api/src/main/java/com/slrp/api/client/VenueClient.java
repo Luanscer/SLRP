@@ -1,11 +1,13 @@
 package com.slrp.api.client;
 
+import com.slrp.api.dto.RefundCalcDTO;
 import com.slrp.api.dto.SessionDTO;
 import com.slrp.api.dto.StockChangeDTO;
 import com.slrp.common.result.Result;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -50,4 +52,41 @@ public interface VenueClient {
     @PostMapping("/session/verify-stat")
     Result<Boolean> increaseVerifyStat(@RequestParam("sessionId") Long sessionId,
                                        @RequestParam("count") Integer count);
+
+    /**
+     * 计算退款金额（用户申请退款时调用）。
+     * <p>退改规则只存在 venue-service 一处，order-service 不复制一份算法，
+     * 否则规则调整后两个服务的口径必然漂移。</p>
+     *
+     * @return 扣除手续费后的实退金额与被命中的规则快照
+     */
+    @GetMapping("/refund/calculate")
+    Result<RefundCalcDTO> calculateRefund(@RequestParam("activityId") Long activityId,
+                                          @RequestParam("venueId") Long venueId,
+                                          @RequestParam("payAmount") BigDecimal payAmount,
+                                          @RequestParam("sessionTime") String sessionTime);
+
+    /**
+     * 累加项目销量与门店成交单数（订单支付成功后调用）。
+     */
+    @PostMapping("/stat/order-paid")
+    Result<Boolean> increaseOrderPaid(@RequestParam("activityId") Long activityId,
+                                      @RequestParam("venueId") Long venueId,
+                                      @RequestParam("count") Integer count);
+
+    /**
+     * 获取退改说明文案（展示在下单确认页）。
+     * <p>文案由场馆服务的规则引擎生成，交易服务只透传，避免两边各写一套话术。</p>
+     */
+    @GetMapping("/refund/describe")
+    Result<String> refundRuleText(@RequestParam("activityId") Long activityId,
+                                  @RequestParam("venueId") Long venueId);
+
+    /**
+     * 查询某商家名下的门店 ID 列表。
+     * <p>order-service 没有门店表，商家看订单时必须先知道"我有哪些门店"，
+     * 只能问场馆服务要。返回 ID 列表而不是完整门店对象，减少跨服务传输量。</p>
+     */
+    @GetMapping("/venue/ids-by-merchant")
+    Result<List<Long>> listVenueIdsByMerchant(@RequestParam("merchantId") Long merchantId);
 }
