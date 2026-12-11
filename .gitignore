@@ -1,0 +1,55 @@
+# ---------- Java / Maven ----------
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+
+# 构建与依赖（本地仓库不入库）
+.m2repo/
+.mvn/
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# ---------- 前端 ----------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+.npm
+.pnpm-store/
+.eslintcache
+
+# ---------- 运行时产物 ----------
+.tools/
+logs/
+temp/
+tmp/
+*.pid
+uploads/
+!uploads/.gitkeep
+
+# ---------- 系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 敏感配置 ----------
+settings.xml
+**/application-local.yml
+**/application-prod.yml
+*.pem
+*.key
