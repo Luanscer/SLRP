@@ -221,10 +221,14 @@ public class VenueService {
                 : merchantMapper.selectBatchIds(merchantIds).stream()
                 .collect(HashMap::new, (m, x) -> m.put(x.getId(), x.getMerchantName()), HashMap::putAll);
 
+        // 一次 GROUP BY 统计各门店在售项目数，避免卡片上「N 个项目」逐个 count 造成 N+1
+        Map<Long, Integer> activityCounts = countActivities(venues);
+
         return venues.stream().map(v -> {
             VenueVO vo = new VenueVO();
             BeanUtils.copyProperties(v, vo);
             vo.setMerchantName(merchantNames.get(v.getMerchantId()));
+            vo.setActivityCount(activityCounts.getOrDefault(v.getId(), 0));
             vo.setImages(splitCsv(v.getImages()));
             vo.setFacilities(splitCsv(v.getFacilities()));
             if (lat != null && lng != null && v.getLatitude() != null && v.getLongitude() != null) {
@@ -235,6 +239,29 @@ public class VenueService {
             }
             return vo;
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * 批量统计门店的在售项目数。
+     * <p>返回 Map 而非直接改 VO，是为了让调用方在流式装配时直接 getOrDefault，
+     * 缺失（该门店没有在售项目）时自然落到 0。</p>
+     */
+    private Map<Long, Integer> countActivities(List<Venue> venues) {
+        List<Long> venueIds = venues.stream().map(Venue::getId)
+                .filter(java.util.Objects::nonNull).collect(Collectors.toList());
+        if (venueIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Integer> result = new HashMap<>();
+        for (Map<String, Object> row : activityMapper.countOnSaleByVenueIds(venueIds)) {
+            // 列名用 venue_id（不走驼峰转换，Map 返回值不做下划线→驼峰映射）
+            Object vid = row.get("venue_id");
+            Object cnt = row.get("cnt");
+            if (vid instanceof Number vn && cnt instanceof Number cn) {
+                result.put(vn.longValue(), cn.intValue());
+            }
+        }
+        return result;
     }
 
     private List<String> splitCsv(String csv) {
