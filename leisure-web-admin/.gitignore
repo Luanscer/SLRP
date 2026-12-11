@@ -1,0 +1,55 @@
+# ---------- Java / Maven ----------
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+
+# 构建与依赖（本地仓库不入库）
+.m2repo/
+.mvn/
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# ---------- 前端 ----------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+.npm
+.pnpm-store/
+
+# ---------- 运行时产物 ----------
+.tools/
+logs/
+temp/
+tmp/
+*.pid
+uploads/
+!uploads/.gitkeep
+
+# ---------- 系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 敏感配置 ----------
+
+# 本地 Maven 配置：每台机器路径不同，且不含仓库账号密码之外的内容也不该入库
+
+# ---------- 本地调试用的临时页面 ----------
+# 通过 URL 参数往 localStorage 写 token 的截图辅助页面，绝不能进版本库
+__seed.html

@@ -504,17 +504,57 @@ public class OrderService {
     /**
      * 平台经营数据总览（管理端首页）。
      */
-    public java.util.Map<String, Object> overview(LocalDateTime from, LocalDateTime to) {        java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
-        long totalOrders = orderMapper.selectCount(new LambdaQueryWrapper<>());
-        long paidOrders = orderMapper.selectCount(new LambdaQueryWrapper<Order>()
-                .in(Order::getStatus, List.of(1, 3, 4)));
-        long refundingOrders = orderMapper.selectCount(new LambdaQueryWrapper<Order>()
-                .eq(Order::getStatus, OrderStatus.REFUNDING.getCode()));
+    public java.util.Map<String, Object> overview(LocalDateTime from, LocalDateTime to) {
+        java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+        // 统计口径与趋势图保持一致：都限定在 [from, to] 区间内，
+        // 否则会出现「顶部累计 1313 元，下面 30 天曲线加起来只有 200 元」的自相矛盾
+        java.util.function.Consumer<com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Order>> range =
+                w -> w.ge(from != null, Order::getCreateTime, from).le(to != null, Order::getCreateTime, to);
+
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Order> wTotal =
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+        range.accept(wTotal);
+        long totalOrders = orderMapper.selectCount(wTotal);
+
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Order> wPaid =
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+        wPaid.in(Order::getStatus, List.of(1, 3, 4));
+        range.accept(wPaid);
+        long paidOrders = orderMapper.selectCount(wPaid);
+
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Order> wRefunding =
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+        wRefunding.eq(Order::getStatus, OrderStatus.REFUNDING.getCode());
+        range.accept(wRefunding);
+        long refundingOrders = orderMapper.selectCount(wRefunding);
+
         map.put("totalOrders", totalOrders);
         map.put("paidOrders", paidOrders);
         map.put("refundingOrders", refundingOrders);
         // 成交额用 SQL 聚合，避免把整表拉进内存
         map.put("totalAmount", orderMapper.sumPayAmount(null, null));
+
+        // 按日成交额趋势：SQL 只返回「有成交的日期」，缺的日期在 Java 里补 0，
+        // 否则前端折线会把 12-11 和 12-15 直接连起来，看起来像连续四天都有单
+        java.util.Map<String, BigDecimal> byDate = new java.util.LinkedHashMap<>();
+        for (java.util.Map<String, Object> row : orderMapper.sumPayAmountByDay(from, to)) {
+            Object d = row.get("stat_date");
+            Object a = row.get("amount");
+            if (d == null) {
+                continue;
+            }
+            byDate.put(String.valueOf(d), a == null ? BigDecimal.ZERO : new BigDecimal(String.valueOf(a)));
+        }
+        List<java.util.Map<String, Object>> trend = new java.util.ArrayList<>();
+        LocalDate start = from != null ? from.toLocalDate() : LocalDate.now().minusDays(29);
+        LocalDate end = to != null ? to.toLocalDate() : LocalDate.now();
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            java.util.Map<String, Object> point = new java.util.LinkedHashMap<>();
+            point.put("date", d.toString());
+            point.put("amount", byDate.getOrDefault(d.toString(), BigDecimal.ZERO));
+            trend.add(point);
+        }
+        map.put("trend", trend);
         return map;
     }
 

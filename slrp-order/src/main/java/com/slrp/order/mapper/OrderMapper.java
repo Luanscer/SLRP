@@ -122,4 +122,23 @@ public interface OrderMapper extends BaseMapper<Order> {
     java.math.BigDecimal sumPayAmountByVenues(@Param("venueIds") List<Long> venueIds,
                                               @Param("from") LocalDateTime from,
                                               @Param("to") LocalDateTime to);
+
+    /**
+     * 成交额按日聚合（平台总览趋势图）。
+     *
+     * <p><b>为什么在 SQL 里 GROUP BY 而不是查出来在 Java 里分组</b>：趋势图默认 30 天，
+     * 订单量上万后一次性拉出来分组既慢又占内存；数据库做分组只返回 30 行。
+     * 另外<b>必须按 date 补零</b>（没有成交额的那天也要出现在图上），这一步放在 Service 层做。</p>
+     *
+     * <p>返回的 key 是 {@code stat_date} / {@code amount}，用 Map 接收可避免为一个内部结构
+     * 单独建 DTO；取值时注意 key 是下划线原样，不受 map-underscore-to-camel-case 影响。</p>
+     */
+    @org.apache.ibatis.annotations.Select(
+            "<script>SELECT DATE(create_time) AS stat_date, COALESCE(SUM(pay_amount), 0) AS amount " +
+                    "FROM t_order WHERE status IN (1,3,4) AND deleted = 0 " +
+                    "<if test='from != null'> AND create_time &gt;= #{from}</if>" +
+                    "<if test='to != null'> AND create_time &lt;= #{to}</if>" +
+                    " GROUP BY DATE(create_time) ORDER BY stat_date</script>")
+    List<java.util.Map<String, Object>> sumPayAmountByDay(@Param("from") LocalDateTime from,
+                                                          @Param("to") LocalDateTime to);
 }
