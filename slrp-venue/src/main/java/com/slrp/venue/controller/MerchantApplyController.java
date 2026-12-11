@@ -1,0 +1,48 @@
+package com.slrp.venue.controller;
+
+import com.slrp.common.context.UserContext;
+import com.slrp.common.exception.BizException;
+import com.slrp.common.result.Result;
+import com.slrp.common.result.ResultCode;
+import com.slrp.venue.entity.Merchant;
+import com.slrp.venue.service.MerchantService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 商家入驻接口（B 端入口）。
+ *
+ * <p>注意：入驻申请是「普通用户 → 商家」的转换动作，
+ * 因此提交时不要求 MERCHANT 角色，任何登录用户都可以申请。</p>
+ */
+@Tag(name = "商家入驻", description = "提交入驻申请 / 查看审核进度")
+@RestController
+@RequestMapping("/merchant/apply")
+@RequiredArgsConstructor
+public class MerchantApplyController {
+
+    private final MerchantService merchantService;
+
+    @Operation(summary = "提交入驻申请")
+    @PostMapping
+    public Result<Long> apply(@RequestBody Merchant merchant) {
+        UserContext.requireUserId();
+        return Result.success(merchantService.apply(merchant));
+    }
+
+    @Operation(summary = "查看我的入驻资料与审核状态")
+    @GetMapping("/mine")
+    public Result<Merchant> mine() {
+        Long merchantId = UserContext.require().getMerchantId();
+        if (merchantId == null) {
+            throw new BizException(ResultCode.MERCHANT_NOT_FOUND, "尚未提交入驻申请");
+        }
+        return Result.success(merchantService.getById(merchantId));
+    }
+}
