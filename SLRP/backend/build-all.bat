@@ -8,7 +8,10 @@ echo   构建全部后端模块（跳过测试）
 echo ============================================================
 echo.
 
+REM 本脚本位于 SLRP\backend：后端模块就在当前目录，前端在 ..\frontend
 set ROOT=%~dp0
+for %%I in ("%ROOT%..\..") do set WORKSPACE=%%~fI
+for %%I in ("%ROOT%..\frontend") do set FRONTEND=%%~fI
 cd /d "%ROOT%"
 
 echo [后端] mvn clean package ...
@@ -24,24 +27,24 @@ if errorlevel 1 (
 echo [后端] 构建成功
 echo.
 
-set NODE_ENV_TMP=%ROOT%.tools\tmp
+set NODE_ENV_TMP=%WORKSPACE%\.tools\tmp
 if not exist "%NODE_ENV_TMP%" mkdir "%NODE_ENV_TMP%"
 set TEMP=%NODE_ENV_TMP%
 set TMP=%NODE_ENV_TMP%
-set npm_config_cache=%ROOT%.tools\npm-cache
+set npm_config_cache=%WORKSPACE%\.tools\npm-cache
 
-if exist "%ROOT%leisure-web-user\package.json" (
+if exist "%FRONTEND%\leisure-web-user\package.json" (
     echo [用户端] npm install ^&^& vite build ...
-    pushd "%ROOT%leisure-web-user"
+    pushd "%FRONTEND%\leisure-web-user"
     if not exist node_modules call npm install --ignore-scripts --registry=https://registry.npmmirror.com
     call npx vite build
     popd
     echo.
 )
 
-if exist "%ROOT%leisure-web-admin\package.json" (
+if exist "%FRONTEND%\leisure-web-admin\package.json" (
     echo [后台端] npm install ^&^& vite build ...
-    pushd "%ROOT%leisure-web-admin"
+    pushd "%FRONTEND%\leisure-web-admin"
     if not exist node_modules call npm install --ignore-scripts --registry=https://registry.npmmirror.com
     call npx vite build
     popd

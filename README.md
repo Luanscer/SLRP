@@ -25,16 +25,22 @@
 ## 模块结构
 
 ```
-slrp
-├── slrp-common          公共模块：统一返回、异常、JWT、上下文、MyBatis-Plus 配置
-├── slrp-api             服务间契约：Feign 接口 + 跨服务 DTO（无实现，避免循环依赖）
-├── slrp-eureka          注册中心                                  :8761
-├── slrp-gateway         网关：路由、JWT 校验、限流、跨域           :8080
-├── slrp-user            用户服务：账号、会员、优惠券、收藏足迹      :8081
-├── slrp-venue           场馆服务：门店、项目、场次、排期、核销       :8082
-├── slrp-order           交易服务：下单、支付、超时、退款、评价       :8083
-├── leisure-web-user     用户端前端（Vue3 + Element Plus）          :5173
-└── leisure-web-admin    商家与运营后台（Vue3 + Element Plus + ECharts）:5174
+SLRP
+├── backend                       后端工程（Maven 多模块）
+│   ├── pom.xml                   父 POM
+│   ├── settings.xml              工作区 Maven 配置（本地仓库 + 阿里云镜像）
+│   ├── slrp-common               公共模块：统一返回、异常、JWT、上下文、MyBatis-Plus 配置
+│   ├── slrp-api                  服务间契约：Feign 接口 + 跨服务 DTO（无实现，避免循环依赖）
+│   ├── slrp-eureka               注册中心                                :8761
+│   ├── slrp-gateway              网关：路由、JWT 校验、限流、跨域          :8080
+│   ├── slrp-user                 用户服务：账号、会员、优惠券、收藏足迹     :8081
+│   ├── slrp-venue                场馆服务：门店、项目、场次、排期、核销     :8082
+│   ├── slrp-order                交易服务：下单、支付、超时、退款、评价     :8083
+│   ├── sql/                      建库脚本与初始化数据
+│   └── start-all.bat / stop-all.bat / build-all.bat
+└── frontend                      前端工程
+    ├── leisure-web-user          用户端（Vue3 + Element Plus）          :5173
+    └── leisure-web-admin         商家与运营后台（Vue3 + Element Plus + ECharts）:5174
 ```
 
 **为什么单独抽 `slrp-api`**：`venue` 要校验场次、`order` 要扣库存，两者互相需要对方的 DTO 与调用声明。
@@ -119,17 +125,18 @@ UPDATE t_session
 ### 2. 初始化数据库
 
 ```bash
-mysql -uroot -p --default-character-set=utf8mb4 < sql/01-schema-user.sql
-mysql -uroot -p --default-character-set=utf8mb4 < sql/02-schema-venue.sql
-mysql -uroot -p --default-character-set=utf8mb4 < sql/03-schema-order.sql
-mysql -uroot -p --default-character-set=utf8mb4 < sql/04-init-data.sql
+mysql -uroot -p --default-character-set=utf8mb4 < SLRP/backend/sql/01-schema-user.sql
+mysql -uroot -p --default-character-set=utf8mb4 < SLRP/backend/sql/02-schema-venue.sql
+mysql -uroot -p --default-character-set=utf8mb4 < SLRP/backend/sql/03-schema-order.sql
+mysql -uroot -p --default-character-set=utf8mb4 < SLRP/backend/sql/04-init-data.sql
 ```
 
 ### 3. 启动后端
 
-启动顺序：**Eureka → 各业务服务 → 网关**。
+启动顺序：**Eureka → 各业务服务 → 网关**。后端 commands 需要在 `SLRP/backend` 目录下执行。
 
 ```bash
+cd SLRP/backend
 mvn -s settings.xml clean package -DskipTests
 
 java -jar slrp-eureka/target/slrp-eureka.jar
@@ -148,12 +155,12 @@ java -jar slrp-gateway/target/slrp-gateway.jar
 
 ```bash
 # 用户端（C 端）
-cd leisure-web-user
+cd SLRP/frontend/leisure-web-user
 npm install
 npm run dev          # http://localhost:5173
 
 # 商家与运营后台（B 端 + A 端）
-cd leisure-web-admin
+cd SLRP/frontend/leisure-web-admin
 npm install
 npm run dev          # http://localhost:5174
 ```
@@ -172,10 +179,12 @@ npm run dev          # http://localhost:5174
 
 ### 5. 一键启停（Windows）
 
+脚本都放在 `SLRP/backend/` 下（内部已按相对路径定位 `SLRP/frontend` 与工作区 `.tools`）：
+
 ```bash
-start-all.bat    # 依次启动 Redis → Eureka → 三个业务服务 → 网关 → 两个前端（等待端口就绪）
-stop-all.bat     # 按端口号关闭全部进程
-build-all.bat    # 后端 mvn clean package + 两个前端 npm install & build
+SLRP/backend/start-all.bat    # 依次启动 Redis → Eureka → 三个业务服务 → 网关 → 两个前端（等待端口就绪）
+SLRP/backend/stop-all.bat     # 按端口号关闭全部进程
+SLRP/backend/build-all.bat    # 后端 mvn clean package + 两个前端 npm install & build
 ```
 
 ### 6. 接口文档
@@ -241,16 +250,18 @@ build-all.bat    # 后端 mvn clean package + 两个前端 npm install & build
 ## 目录说明
 
 ```
-docs/                设计文档、环境报告、开发计划、测试报告、界面截图
-sql/                 建库脚本与初始化数据
-slrp-common/         公共模块
-slrp-api/            服务间契约
-slrp-*/              各微服务
-leisure-web-user/    用户端前端工程
-leisure-web-admin/   商家与运营后台前端工程
-start-all.bat        一键启动（Redis → Eureka → 业务服务 → 网关 → 前端）
-stop-all.bat         一键停止
-build-all.bat        一键构建（后端 + 两个前端）
+docs/                            设计文档、环境报告、开发计划、测试报告、界面截图
+SLRP/
+├── backend/                     后端工程（Maven 多模块，父 POM 在此）
+│   ├── slrp-common/             公共模块
+│   ├── slrp-api/                服务间契约
+│   ├── slrp-*/                  各微服务
+│   ├── sql/                     建库脚本与初始化数据
+│   ├── settings.xml             工作区 Maven 配置
+│   └── start-all.bat / stop-all.bat / build-all.bat
+└── frontend/
+    ├── leisure-web-user/        用户端前端工程
+    └── leisure-web-admin/       商家与运营后台前端工程
 ```
 
 ## 说明
