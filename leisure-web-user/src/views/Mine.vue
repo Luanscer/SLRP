@@ -121,9 +121,10 @@
             @click="$router.push(`/activity/${b.activityId}`)"
           >
             <div class="f-info">
-              <div class="ellipsis f-title">项目 #{{ b.activityId }}</div>
+              <div class="ellipsis f-title">{{ b.title || `项目 #${b.activityId}` }}</div>
               <div class="muted f-sub">{{ fmtDate(b.updateTime || b.createTime) }} 浏览</div>
             </div>
+            <span v-if="b.price != null" class="price">¥{{ Number(b.price).toFixed(0) }}</span>
           </div>
         </div>
         <el-empty v-else description="暂无浏览记录" :image-size="70" />
@@ -311,7 +312,16 @@ async function loadFavorites() {
 }
 
 async function loadBrowse() {
-  browses.value = (await favoriteApi.recentBrowse(8)) || []
+  // 足迹表同样只存 activityId，同样需要回查项目补标题与价格
+  const rows = (await favoriteApi.recentBrowse(8)) || []
+  const detailList = await Promise.all(
+    rows.map((r) => activityApi.detail(r.activityId).catch(() => null))
+  )
+  browses.value = rows.map((r, i) => ({
+    ...r,
+    title: detailList[i]?.title,
+    price: detailList[i]?.price
+  }))
 }
 
 async function loadReceivable() {

@@ -26,13 +26,15 @@
 
 ```
 slrp
-├── slrp-common      公共模块：统一返回、异常、JWT、上下文、MyBatis-Plus 配置
-├── slrp-api         服务间契约：Feign 接口 + 跨服务 DTO（无实现，避免循环依赖）
-├── slrp-eureka      注册中心                                  :8761
-├── slrp-gateway     网关：路由、JWT 校验、限流、跨域           :8080
-├── slrp-user        用户服务：账号、会员、优惠券、收藏足迹      :8081
-├── slrp-venue       场馆服务：门店、项目、场次、排期、核销       :8082
-└── slrp-order       交易服务：下单、支付、超时、退款、评价       :8083
+├── slrp-common          公共模块：统一返回、异常、JWT、上下文、MyBatis-Plus 配置
+├── slrp-api             服务间契约：Feign 接口 + 跨服务 DTO（无实现，避免循环依赖）
+├── slrp-eureka          注册中心                                  :8761
+├── slrp-gateway         网关：路由、JWT 校验、限流、跨域           :8080
+├── slrp-user            用户服务：账号、会员、优惠券、收藏足迹      :8081
+├── slrp-venue           场馆服务：门店、项目、场次、排期、核销       :8082
+├── slrp-order           交易服务：下单、支付、超时、退款、评价       :8083
+├── leisure-web-user     用户端前端（Vue3 + Element Plus）          :5173
+└── leisure-web-admin    商家与运营后台（Vue3 + Element Plus + ECharts）:5174
 ```
 
 **为什么单独抽 `slrp-api`**：`venue` 要校验场次、`order` 要扣库存，两者互相需要对方的 DTO 与调用声明。
@@ -139,12 +141,51 @@ java -jar slrp-gateway/target/slrp-gateway.jar
 
 统一入口 `http://localhost:8080`，注册中心控制台 `http://localhost:8761`。
 
-### 4. 接口文档
+### 4. 启动前端
+
+两个前端都是独立的 Vite 工程，通过 `vite.config.js` 里的 proxy 把 `/api` 转发到网关 `http://localhost:8080`，
+因此前端代码里不出现任何后端主机地址。**两个工程需要分别安装依赖。**
+
+```bash
+# 用户端（C 端）
+cd leisure-web-user
+npm install
+npm run dev          # http://localhost:5173
+
+# 商家与运营后台（B 端 + A 端）
+cd leisure-web-admin
+npm install
+npm run dev          # http://localhost:5174
+```
+
+生产构建：`npm run build`（产物在各自的 `dist/` 目录，可交由 nginx 托管）。
+
+**两个前端的分工**：
+
+| 工程 | 入口 | 面向 | 页面 |
+| --- | --- | --- | --- |
+| `leisure-web-user` | :5173 | C 端用户 | 首页、项目列表、项目详情（场次日历）、门店、下单、订单、核销码、个人中心（券包/收藏/足迹） |
+| `leisure-web-admin` | :5174 | B 端商家 + A 端管理员 | 商家：看板、门店、项目、排期、订单、退款、核销台<br>管理员：平台总览、商家审核、门店/项目巡检、全平台订单、退款仲裁、评价审核、用户管理、退改规则、品类字典 |
+
+后台是**一套 Layout 按角色渲染菜单**：商家登录只看到 7 个经营菜单，管理员只看到 10 个运营菜单，
+路由守卫里的 `meta.role` 与后端 `@RequireRole` 双重限制——前端藏菜单只是体验优化，真正拦截在服务端。
+
+### 5. 一键启停（Windows）
+
+```bash
+start-all.bat    # 依次启动 Redis → Eureka → 三个业务服务 → 网关 → 两个前端（等待端口就绪）
+stop-all.bat     # 按端口号关闭全部进程
+build-all.bat    # 后端 mvn clean package + 两个前端 npm install & build
+```
+
+### 6. 接口文档
 
 各服务启动后访问 `http://localhost:8081/swagger-ui.html`（端口按服务替换），
 或经网关 `http://localhost:8080/doc.html`。
 
-### 5. 演示账号
+详细的接口清单见 [`docs/04-接口文档.md`](docs/04-接口文档.md)。
+
+### 7. 演示账号
 
 | 角色 | 账号 | 密码 |
 | --- | --- | --- |
@@ -154,14 +195,62 @@ java -jar slrp-gateway/target/slrp-gateway.jar
 
 验证码在演示环境固定为 `123456`（不接真实短信网关）。
 
+## 界面预览
+
+### 用户端（:5173）
+
+| 首页 | 体验项目 |
+| --- | --- |
+| ![首页](docs/images/user-home.png) | ![体验项目](docs/images/user-activities.png) |
+
+| 项目详情 · 场次日历 | 确认预约 |
+| --- | --- |
+| ![项目详情](docs/images/user-activity-detail.png) | ![确认预约](docs/images/user-booking.png) |
+
+| 我的订单 | 订单详情 · 核销码 |
+| --- | --- |
+| ![我的订单](docs/images/user-orders.png) | ![订单详情](docs/images/user-order-detail.png) |
+
+### 商家与运营后台（:5174）
+
+| 商家经营看板 | 场次排期 |
+| --- | --- |
+| ![商家看板](docs/images/admin-merchant-dashboard.png) | ![场次排期](docs/images/admin-merchant-sessions.png) |
+
+| 到店核销台 | 平台总览 |
+| --- | --- |
+| ![核销台](docs/images/admin-merchant-verify.png) | ![平台总览](docs/images/admin-dashboard.png) |
+
+| 退改规则配置 | 评价审核 |
+| --- | --- |
+| ![退改规则](docs/images/admin-refund-rules.png) | ![评价审核](docs/images/admin-reviews.png) |
+
+> 其余页面截图见 [`docs/images/`](docs/images/)，共 25 张（用户端 10 张 + 后台 15 张）。
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [`docs/00-环境检测报告.md`](docs/00-环境检测报告.md) | 本机 JDK / Maven / MySQL / Redis / Node 环境实测结果与踩坑记录 |
+| [`docs/01-总体开发计划.md`](docs/01-总体开发计划.md) | 业务建模、功能清单、模块划分、里程碑与工期 |
+| [`docs/02-系统设计说明.md`](docs/02-系统设计说明.md) | 需求分析、技术选型、分库设计、核心流程与关键决策依据 |
+| [`docs/03-数据库设计说明.md`](docs/03-数据库设计说明.md) | 三库 22 张表逐表字段、索引设计、跨库一致性约束 |
+| [`docs/04-接口文档.md`](docs/04-接口文档.md) | 约 110 个接口的路径、角色、请求响应示例与完整下单流程 |
+| [`docs/05-测试报告.md`](docs/05-测试报告.md) | 102 项冒烟断言、防超卖压测对照实验、状态机与权限用例、缺陷记录 |
+
 ## 目录说明
 
 ```
-docs/          设计文档、环境报告、开发计划
-sql/           建库脚本与初始化数据
-slrp-common/   公共模块
-slrp-api/      服务间契约
-slrp-*/        各微服务
+docs/                设计文档、环境报告、开发计划、测试报告、界面截图
+sql/                 建库脚本与初始化数据
+slrp-common/         公共模块
+slrp-api/            服务间契约
+slrp-*/              各微服务
+leisure-web-user/    用户端前端工程
+leisure-web-admin/   商家与运营后台前端工程
+start-all.bat        一键启动（Redis → Eureka → 业务服务 → 网关 → 前端）
+stop-all.bat         一键停止
+build-all.bat        一键构建（后端 + 两个前端）
 ```
 
 ## 说明
@@ -169,3 +258,5 @@ slrp-*/        各微服务
 - 支付为**模拟网关**，保留 `PaymentGateway` 接口便于替换真实渠道
 - 图片存本地磁盘并做静态资源映射，未接入 OSS
 - 距离计算用 Haversine 公式，未接入地图服务
+- `settings.xml` 是本工作区的 Maven 配置（本地仓库指向 `.m2repo`，镜像用阿里云）。
+  若你的机器能正常写全局仓库，可忽略它直接 `mvn` 构建
