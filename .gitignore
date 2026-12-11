@@ -56,3 +56,10 @@ desktop.ini
 
 # ---------- 截图辅助页（仅本地验证用） ----------
 __seed.html
+
+# ---------- 只上传 SLRP，其余仅本地保留 ----------
+# 仓库内容固定为 SLRP/ 目录（backend + frontend）。
+# docs/ 与根 README.md 只作为本地资料，不再纳入版本库；
+# 如需入库请显式 git add -f。
+/docs/
+/README.md
