@@ -45,13 +45,26 @@ public class AuthInterceptor implements HandlerInterceptor {
         try {
             UserContext.set(LoginUser.builder()
                     .userId(Long.parseLong(userId.trim()))
-                    .username(request.getHeader(CommonConstants.HEADER_USER_NAME))
+                    .username(decodeName(request.getHeader(CommonConstants.HEADER_USER_NAME)))
                     .role(request.getHeader(CommonConstants.HEADER_USER_ROLE))
+                    .merchantId(parseLong(request.getHeader(CommonConstants.HEADER_USER_MERCHANT_ID)))
                     .build());
             return true;
         } catch (NumberFormatException e) {
             log.warn("非法用户 ID 请求头：{}", userId);
             return false;
+        }
+    }
+
+    /** 网关对中文昵称做了 URL 编码，这里还原 */
+    private String decodeName(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        try {
+            return java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return value;
         }
     }
 

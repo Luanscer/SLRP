@@ -23,6 +23,9 @@ public final class CommonConstants {
     /** 请求头：网关透传的用户名 */
     public static final String HEADER_USER_NAME = "X-User-Name";
 
+    /** 请求头：网关透传的商家 ID（商家账号才有） */
+    public static final String HEADER_USER_MERCHANT_ID = "X-Merchant-Id";
+
     /** 请求头：链路追踪 ID */
     public static final String HEADER_TRACE_ID = "X-Trace-Id";
 

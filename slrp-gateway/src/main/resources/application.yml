@@ -1,0 +1,139 @@
+server:
+  port: 8080
+  netty:
+    # 网关是 IO 密集型，连接建立后 30 秒内没有数据就关掉，避免空闲连接堆积
+    idle-timeout: 30s
+
+spring:
+  application:
+    name: slrp-gateway
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 100
+          max-idle: 20
+          min-idle: 5
+  cloud:
+    gateway:
+      # 跨域：前端跑在 5173/5174，网关在 8080，属于跨域。
+      # 用 Gateway 自带的 globalcors（WebFlux 的 CorsWebFilter，在路由匹配前就处理预检），
+      # 不要自己写 Servlet 的 CorsFilter，也不要在 GlobalFilter 里手工塞头——
+      # 手工塞头会被 Response 的 header 只读/重复写入规则搞坏，且预检请求仍会走到鉴权逻辑。
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            exposedHeaders: "Authorization"
+            allowCredentials: true
+            maxAge: 3600
+      # 让网关根据实例列表做负载均衡，配合 spring-cloud-starter-loadbalancer
+      discovery:
+        locator:
+          # 关闭自动路由：自动路由会把服务名暴露成路径（/SLRP-USER/**），
+          # 既不好看也无法做前缀裁剪，这里全部显式声明
+          enabled: false
+      routes:
+        # ---- 用户服务 ----
+        - id: user-service
+          uri: lb://slrp-user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=2
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                # 令牌桶：每秒补充 30 个令牌，桶容量 60（允许短时突发）
+                redis-rate-limiter.replenishRate: 30
+                redis-rate-limiter.burstCapacity: 60
+                redis-rate-limiter.requestedTokens: 1
+            - name: Retry
+              args:
+                retries: 1
+                statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE,GATEWAY_TIMEOUT
+                methods: GET
+
+        # ---- 场馆服务 ----
+        - id: venue-service
+          uri: lb://slrp-venue
+          predicates:
+            - Path=/api/venue/**
+          filters:
+            - StripPrefix=2
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+            - name: Retry
+              args:
+                retries: 1
+                statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE,GATEWAY_TIMEOUT
+                methods: GET
+
+        # ---- 订单服务 ----
+        - id: order-service
+          uri: lb://slrp-order
+          predicates:
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=2
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                # 下单是最重的写操作，限得比查询更紧，防止脚本刷单打爆库存行锁
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                redis-rate-limiter.requestedTokens: 1
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 15s
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+slrp:
+  gateway:
+    jwt:
+      secret: slrp-leisure-booking-secret-key-2026-please-change-in-prod
+    rate-limit-enabled: true
+    # 白名单：不需要登录即可访问。注意路径是【扣除 /api/xxx 前缀之前】的完整路径，
+    # 因为鉴权过滤器在 StripPrefix 之前执行。
+    whitelist:
+      - /api/user/auth/**
+      - /api/user/coupon/available
+      - /api/venue/category/list
+      - /api/venue/venue/**
+      - /api/venue/activity/**
+      - /api/venue/session/**
+      - /api/order/review/activity/**
+      - /api/order/review/venue/**
+      - /actuator/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    com.slrp: DEBUG
