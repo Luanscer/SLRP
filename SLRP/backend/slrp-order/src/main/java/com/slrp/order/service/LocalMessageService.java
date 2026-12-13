@@ -31,6 +31,8 @@ public class LocalMessageService {
     public static final String BIZ_ORDER_VERIFIED = "ORDER_VERIFIED";
     public static final String BIZ_ORDER_REFUNDED = "ORDER_REFUNDED";
     public static final String BIZ_MEMBER_CONSUME = "MEMBER_CONSUME";
+    /** 评价创建成功：通知场馆服务累加评价数与滚动评分 */
+    public static final String BIZ_REVIEW_CREATED = "REVIEW_CREATED";
 
     /**
      * 在当前事务内写入一条待投递消息。

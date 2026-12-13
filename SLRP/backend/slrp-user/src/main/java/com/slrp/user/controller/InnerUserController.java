@@ -75,4 +75,11 @@ public class InnerUserController {
         userService.addConsume(userId, amount);
         return Result.success(Boolean.TRUE);
     }
+
+    @Operation(summary = "绑定商家身份（入驻审核通过）")
+    @PostMapping("/bind-merchant")
+    public Result<Boolean> bindMerchant(@RequestParam("userId") Long userId,
+                                        @RequestParam("merchantId") Long merchantId) {
+        return Result.success(userService.bindMerchant(userId, merchantId));
+    }
 }

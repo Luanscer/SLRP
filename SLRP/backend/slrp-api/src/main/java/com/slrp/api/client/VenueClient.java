@@ -83,6 +83,15 @@ public interface VenueClient {
                                   @RequestParam("venueId") Long venueId);
 
     /**
+     * 评价后累加项目评分与评价数（滚动平均，由场馆服务在自己的库里算）。
+     * <p>评分只存在场馆服务一处，order-service 不复制一份平均分算法，
+     * 否则两边的取整口径必然漂移。</p>
+     */
+    @PostMapping("/stat/review")
+    Result<Boolean> addReview(@RequestParam("activityId") Long activityId,
+                              @RequestParam("score") Integer score);
+
+    /**
      * 查询某商家名下的门店 ID 列表。
      * <p>order-service 没有门店表，商家看订单时必须先知道"我有哪些门店"，
      * 只能问场馆服务要。返回 ID 列表而不是完整门店对象，减少跨服务传输量。</p>

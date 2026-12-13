@@ -32,8 +32,9 @@ public class MerchantApplyController {
     @Operation(summary = "提交入驻申请")
     @PostMapping
     public Result<Long> apply(@RequestBody Merchant merchant) {
-        UserContext.requireUserId();
-        return Result.success(merchantService.apply(merchant));
+        // 申请人身份取登录上下文，不采信请求体：审核通过后要按这个 ID 升级角色
+        Long applicantUserId = UserContext.requireUserId();
+        return Result.success(merchantService.apply(applicantUserId, merchant));
     }
 
     @Operation(summary = "查看我的入驻资料与审核状态")

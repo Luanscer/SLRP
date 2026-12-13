@@ -39,6 +39,7 @@ public class ReviewService {
     private final OrderMapper orderMapper;
     private final OrderService orderService;
     private final UserClient userClient;
+    private final LocalMessageService localMessageService;
 
     /**
      * 提交评价。
@@ -92,6 +93,13 @@ public class ReviewService {
 
         // 订单 已完成(3) → 已评价(4)
         orderMapper.markReviewed(order.getId());
+
+        // 通知场馆服务更新项目评分：走本地消息表而不是同步 Feign 调用。
+        // 评价是用户完成动作，不该因为 venue-service 短暂不可用就整体失败回滚；
+        // 评分晚几秒生效对用户无感，最终一致即可。
+        localMessageService.enqueue(LocalMessageService.BIZ_REVIEW_CREATED, order.getOrderNo(),
+                "{\"activityId\":" + order.getActivityId() + ",\"score\":" + dto.getRating() + "}");
+
         log.info("评价成功 orderNo={} rating={}", order.getOrderNo(), dto.getRating());
         return toVO(review, order);
     }

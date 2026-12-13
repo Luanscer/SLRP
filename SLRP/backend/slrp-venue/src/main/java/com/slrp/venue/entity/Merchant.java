@@ -39,6 +39,13 @@ public class Merchant extends BaseEntity {
     /** 0 待审核 1 已通过 2 已驳回 */
     private Integer auditStatus;
 
+    /**
+     * 提交入驻申请的用户 ID。
+     * <p>审核通过后要把它写回 t_user.role / merchant_id，所以必须在下单申请时就固化身份。
+     * 不能用 contact_phone 反查用户：用户可能改绑手机号，商家联系人也未必是登录账号本人。</p>
+     */
+    private Long applicantUserId;
+
     private String auditRemark;
 
     private LocalDateTime auditTime;

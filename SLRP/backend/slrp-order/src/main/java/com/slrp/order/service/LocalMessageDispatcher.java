@@ -116,6 +116,12 @@ public class LocalMessageDispatcher {
                     check(userClient.restoreCoupon(userCouponId, orderNo), "退款后退回优惠券");
                 }
             }
+            case LocalMessageService.BIZ_REVIEW_CREATED -> {
+                // 评价成功：场馆侧累加评价数与滚动评分
+                Long activityId = longOf(payload.get("activityId"));
+                int score = intOf(payload.get("score"), 5);
+                check(venueClient.addReview(activityId, score), "累加项目评分");
+            }
             default -> log.warn("未知的本地消息类型，直接标记成功避免堆积 type={}", message.getBizType());
         }
     }

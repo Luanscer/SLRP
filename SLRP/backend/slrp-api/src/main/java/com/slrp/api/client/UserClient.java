@@ -60,4 +60,12 @@ public interface UserClient {
     @PostMapping("/consume")
     Result<Boolean> addConsume(@RequestParam("userId") Long userId,
                                @RequestParam("amount") BigDecimal amount);
+
+    /**
+     * 绑定商家身份：把用户升级为 MERCHANT 并记住其 merchantId。
+     * <p>商家入驻审核通过时由 venue-service 调用。已是该商家的商家则幂等返回成功。</p>
+     */
+    @PostMapping("/bind-merchant")
+    Result<Boolean> bindMerchant(@RequestParam("userId") Long userId,
+                                 @RequestParam("merchantId") Long merchantId);
 }

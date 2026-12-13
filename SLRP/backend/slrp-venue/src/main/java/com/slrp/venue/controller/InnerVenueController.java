@@ -108,6 +108,14 @@ public class InnerVenueController {
         return Result.success(Boolean.TRUE);
     }
 
+    @Operation(summary = "评价后累计评分", description = "滚动平均更新项目评分与评价数")
+    @PostMapping("/stat/review")
+    public Result<Boolean> addReview(@RequestParam("activityId") Long activityId,
+                                     @RequestParam("score") Integer score) {
+        activityService.addReview(activityId, score);
+        return Result.success(Boolean.TRUE);
+    }
+
     @Operation(summary = "获取退改说明文案")
     @GetMapping("/refund/describe")
     public Result<String> refundRuleText(@RequestParam("activityId") Long activityId,

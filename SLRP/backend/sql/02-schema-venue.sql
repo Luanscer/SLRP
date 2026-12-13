@@ -22,6 +22,7 @@ CREATE TABLE t_merchant
     email          VARCHAR(100)             DEFAULT NULL COMMENT '邮箱',
     logo           VARCHAR(255)             DEFAULT NULL COMMENT 'Logo',
     description    VARCHAR(500)             DEFAULT NULL COMMENT '商家简介',
+    applicant_user_id BIGINT UNSIGNED       DEFAULT NULL COMMENT '申请人用户ID（审核通过后回写用户角色用）',
     audit_status   TINYINT         NOT NULL DEFAULT 0 COMMENT '审核状态 0待审核 1已通过 2已驳回',
     audit_remark   VARCHAR(255)             DEFAULT NULL COMMENT '审核意见',
     audit_time     DATETIME                 DEFAULT NULL COMMENT '审核时间',
@@ -30,7 +31,8 @@ CREATE TABLE t_merchant
     update_time    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted        TINYINT         NOT NULL DEFAULT 0 COMMENT '逻辑删除 0否 1是',
     PRIMARY KEY (id),
-    KEY idx_audit_status (audit_status)
+    KEY idx_audit_status (audit_status),
+    KEY idx_applicant (applicant_user_id)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='商家表';
 

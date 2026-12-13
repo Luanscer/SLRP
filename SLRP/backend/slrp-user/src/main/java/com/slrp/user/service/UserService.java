@@ -1,6 +1,7 @@
 package com.slrp.user.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.slrp.api.dto.UserDTO;
 import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.exception.BizException;
@@ -244,6 +245,41 @@ public class UserService {
     }
 
     /* ==================== 跨服务接口 ==================== */
+
+    /**
+     * 绑定商家身份：商家入驻审核通过后由 venue-service 调用。
+     *
+     * <p>只改 role 与 merchantId，不动密码等其他字段；已经是该商家则直接返回成功（幂等）。
+     * 管理员账号不降级：若该用户本身是 ADMIN，保持 ADMIN（管理员兼商家是合法状态，
+     * 但降成 MERCHANT 会让他丢掉平台管理权限）。</p>
+     *
+     * <p><b>注意：</b>JWT 里的 role 是签发时固化的，用户必须重新登录才能拿到 MERCHANT 令牌。
+     * 无状态令牌不做服务端吊销/刷新是刻意取舍，见文档「已知行为」。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public boolean bindMerchant(Long userId, Long merchantId) {
+        if (userId == null || merchantId == null) {
+            throw new BizException(ResultCode.PARAM_ERROR);
+        }
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BizException(ResultCode.USER_NOT_FOUND);
+        }
+        if (merchantId.equals(user.getMerchantId()) && CommonConstants.ROLE_MERCHANT.equals(user.getRole())) {
+            return true;
+        }
+        LambdaUpdateWrapper<User> update = new LambdaUpdateWrapper<User>()
+                .eq(User::getId, userId)
+                .set(User::getMerchantId, merchantId);
+        if (!CommonConstants.ROLE_ADMIN.equals(user.getRole())) {
+            update.set(User::getRole, CommonConstants.ROLE_MERCHANT);
+        }
+        userMapper.update(null, update);
+        log.info("用户已绑定商家 userId={} merchantId={} role={}", userId, merchantId,
+                CommonConstants.ROLE_ADMIN.equals(user.getRole()) ? CommonConstants.ROLE_ADMIN
+                        : CommonConstants.ROLE_MERCHANT);
+        return true;
+    }
 
     public UserDTO toDTO(User user) {
         if (user == null) {
