@@ -38,6 +38,7 @@ public class UserService {
     private final MemberMapper memberMapper;
     private final SmsService smsService;
     private final TokenService tokenService;
+    private final LoginGuard loginGuard;
     private final BCryptPasswordEncoder passwordEncoder;
     private final UserProperties properties;
 
@@ -87,10 +88,21 @@ public class UserService {
 
     /* ==================== 登录 ==================== */
 
+    /**
+     * 登录。
+     * <p>失败次数限制在这里统一施加：任何一条失败路径（用户不存在、密码错、验证码错）
+     * 都要计入 {@link LoginGuard}，否则攻击者只需一直撞库就能绕过阈值。
+     * 用 try/catch 包住校验段，是为了让「失败计数」与「错误提示」两件事互不干扰。</p>
+     */
     public LoginVO login(LoginDTO dto) {
+        String phone = dto.getPhone();
+        loginGuard.assertNotLocked(phone);
+
         User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
-                .eq(User::getPhone, dto.getPhone()));
+                .eq(User::getPhone, phone));
         if (user == null) {
+            // 不提示「用户不存在」，统一走密码错误口径，避免枚举已注册手机号
+            loginGuard.onLoginFail(phone);
             throw new BizException(ResultCode.PASSWORD_ERROR);
         }
         if (user.getStatus() == null || user.getStatus() != CommonConstants.STATUS_ENABLED) {
@@ -98,16 +110,34 @@ public class UserService {
         }
 
         if (LOGIN_TYPE_SMS.equalsIgnoreCase(dto.getLoginType())) {
-            smsService.verifyCode(dto.getPhone(), SCENE_LOGIN, dto.getCode());
+            try {
+                smsService.verifyCode(phone, SCENE_LOGIN, dto.getCode());
+            } catch (BizException e) {
+                int fails = loginGuard.onLoginFail(phone);
+                // 与密码登录保持同一语义：触发锁定的那一次也要立刻告知已锁定，
+                // 否则用户第 5 次看到的仍是「验证码错误」，第 6 次才发现被锁，体验割裂。
+                if (fails >= loginGuard.maxLoginFail()) {
+                    throw new BizException(ResultCode.LOGIN_FAIL_LOCKED,
+                            "验证码错误次数过多，账号已锁定，请稍后再试");
+                }
+                throw e;
+            }
         } else {
             if (dto.getPassword() == null || dto.getPassword().isEmpty()) {
                 throw new BizException(ResultCode.PARAM_ERROR, "请输入密码");
             }
             if (!passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
-                throw new BizException(ResultCode.PASSWORD_ERROR);
+                int fails = loginGuard.onLoginFail(phone);
+                int remain = loginGuard.maxLoginFail() - fails;
+                if (remain > 0) {
+                    throw new BizException(ResultCode.PASSWORD_ERROR,
+                            "手机号或密码错误，还可尝试 " + remain + " 次");
+                }
+                throw new BizException(ResultCode.LOGIN_FAIL_LOCKED);
             }
         }
 
+        loginGuard.onLoginSuccess(phone);
         user.setLastLogin(LocalDateTime.now());
         userMapper.updateById(user);
 

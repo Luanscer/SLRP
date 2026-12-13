@@ -33,6 +33,7 @@ public enum ResultCode {
     COUPON_ALREADY_RECEIVED(20008, "该优惠券已领取"),
     COUPON_SOLD_OUT(20009, "优惠券已被领完"),
     COUPON_THRESHOLD_NOT_MET(20010, "未达到优惠券使用门槛"),
+    LOGIN_FAIL_LOCKED(20011, "密码错误次数过多，账号已临时锁定，请稍后再试"),
 
     /* ---------- 场馆域 3xxxx ---------- */
     VENUE_NOT_FOUND(30001, "门店不存在"),
