@@ -116,6 +116,15 @@ export const merchantOrderApi = {
   dashboard: () => http.get('/order/merchant/order/dashboard')
 }
 
+/* ==================== 商家端：评价管理 ==================== */
+
+export const merchantReviewApi = {
+  page: (params) => http.get('/order/merchant/review/page', { params }),
+  pendingCount: (params) => http.get('/order/merchant/review/pending-count', { params }),
+  reply: (reviewId, params) =>
+    http.post(`/order/merchant/review/${reviewId}/reply`, null, { params })
+}
+
 /* ==================== 核销 ==================== */
 
 export const verifyApi = {
@@ -162,6 +171,8 @@ export const adminOrderApi = {
   auditRefund: (refundId, params) =>
     http.post(`/order/admin/order/refund/${refundId}/audit`, null, { params }),
   reviewPage: (params) => http.get('/order/admin/order/review/page', { params }),
+  replyReview: (reviewId, params) =>
+    http.post(`/order/admin/order/review/${reviewId}/reply`, null, { params }),
   changeReviewStatus: (reviewId, status) =>
     http.put(`/order/admin/order/review/${reviewId}/status`, null, { params: { status } }),
   overview: (params) => http.get('/order/admin/order/overview', { params })

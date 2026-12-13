@@ -76,6 +76,7 @@ const MERCHANT_MENU = [
   { path: '/merchant/sessions', title: '场次排期', icon: 'Calendar' },
   { path: '/merchant/orders', title: '订单管理', icon: 'Tickets' },
   { path: '/merchant/refunds', title: '退款审核', icon: 'RefreshLeft' },
+  { path: '/merchant/reviews', title: '评价管理', icon: 'ChatLineSquare' },
   { path: '/merchant/verify', title: '核销台', icon: 'Postcard' }
 ]
 

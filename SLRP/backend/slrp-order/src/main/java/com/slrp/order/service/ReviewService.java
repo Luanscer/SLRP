@@ -106,21 +106,87 @@ public class ReviewService {
 
     /**
      * 商家回复评价。
+     *
+     * <p><b>为什么要在 Service 里再判一次归属</b>：Controller 已经算出了可用门店集合，
+     * 但回复这类写操作必须自己校验——只要有一处入口忘了传范围，商家就能回复别家的评价，
+     * 也就是「谁都能在别人的项目下面挂一段话」，属于越权写。校验放在 Service
+     * 意味着任何调用方都绕不过去。</p>
+     *
+     * @param reviewId     评价 ID
+     * @param allowedVenueIds 允许操作的门店集合；null 表示不限（平台管理员）
+     * @param reply        回复内容
      */
     @Transactional(rollbackFor = Exception.class)
-    public void reply(Long reviewId, Long venueId, String reply) {
+    public ReviewVO reply(Long reviewId, java.util.Collection<Long> allowedVenueIds, String reply) {
+        if (reply == null || reply.isBlank()) {
+            throw new BizException(ResultCode.PARAM_ERROR, "回复内容不能为空");
+        }
+        if (reply.length() > 500) {
+            throw new BizException(ResultCode.PARAM_ERROR, "回复内容不能超过 500 字");
+        }
         Review review = reviewMapper.selectById(reviewId);
         if (review == null) {
             throw new BizException(ResultCode.NOT_FOUND, "评价不存在");
         }
-        if (venueId != null && !venueId.equals(review.getVenueId())) {
+        if (allowedVenueIds != null && !allowedVenueIds.contains(review.getVenueId())) {
             throw new BizException(ResultCode.FORBIDDEN, "无权回复其他门店的评价");
         }
         Review update = new Review();
         update.setId(reviewId);
-        update.setReply(reply);
+        update.setReply(reply.trim());
         update.setReplyTime(java.time.LocalDateTime.now());
         reviewMapper.updateById(update);
+        review.setReply(reply.trim());
+        review.setReplyTime(update.getReplyTime());
+        log.info("商家回复评价成功 reviewId={} venueId={}", reviewId, review.getVenueId());
+        return toVO(review);
+    }
+
+    /**
+     * 商家端：本店评价分页（可按项目、是否已回复筛选）。
+     *
+     * @param venueIds   允许查看的门店集合，空集合直接返回空页
+     * @param activityId 可选，限定某个项目
+     * @param replied    可选，true 只看已回复、false 只看待回复
+     */
+    public PageResult<ReviewVO> pageByVenuesAndReply(java.util.List<Long> venueIds, Long activityId,
+                                                     Boolean replied, long pageNum, long pageSize) {
+        if (venueIds == null || venueIds.isEmpty()) {
+            return PageResult.empty(pageNum, pageSize);
+        }
+        LambdaQueryWrapper<Review> wrapper = new LambdaQueryWrapper<Review>()
+                .in(Review::getVenueId, venueIds)
+                .eq(activityId != null, Review::getActivityId, activityId);
+        if (Boolean.TRUE.equals(replied)) {
+            wrapper.isNotNull(Review::getReply);
+        } else if (Boolean.FALSE.equals(replied)) {
+            wrapper.isNull(Review::getReply);
+        }
+        wrapper.orderByDesc(Review::getId);
+        Page<Review> page = reviewMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(),
+                page.getRecords().stream().map(this::toVO).toList());
+    }
+
+    /**
+     * 商家端：待回复数量（工作台角标）。
+     */
+    public long countPendingReply(java.util.List<Long> venueIds) {
+        if (venueIds == null || venueIds.isEmpty()) {
+            return 0L;
+        }
+        Long count = reviewMapper.selectCount(new LambdaQueryWrapper<Review>()
+                .in(Review::getVenueId, venueIds)
+                .isNull(Review::getReply));
+        return count == null ? 0L : count;
+    }
+
+    /**
+     * 商家回复评价（按单一门店校验，保留给内部/其他调用方）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void reply(Long reviewId, Long venueId, String reply) {
+        reply(reviewId, venueId == null ? null : java.util.List.of(venueId), reply);
     }
 
     /**

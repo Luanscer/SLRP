@@ -2,6 +2,7 @@ package com.slrp.order.service;
 
 import com.slrp.api.client.UserClient;
 import com.slrp.api.client.VenueClient;
+import com.slrp.common.lock.DistributedLock;
 import com.slrp.common.result.Result;
 import com.slrp.order.entity.LocalMessage;
 import com.slrp.order.mapper.LocalMessageMapper;
@@ -10,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,11 @@ public class LocalMessageDispatcher {
     private final LocalMessageService localMessageService;
     private final UserClient userClient;
     private final VenueClient venueClient;
+    private final DistributedLock distributedLock;
+
+    /** 分布式锁：防止多实例同时投递同一条消息导致下游增量被重复累加 */
+    private static final String LOCK_KEY = "slrp:lock:local-message-dispatch";
+    private static final Duration LOCK_TTL = Duration.ofMinutes(2);
 
     /** 单批最多处理条数，防止一次把服务压垮 */
     private static final int BATCH_SIZE = 50;
@@ -43,9 +50,22 @@ public class LocalMessageDispatcher {
     /**
      * 每 30 秒扫描一次。
      * <p>用 fixedDelay 而不是 fixedRate：处理耗时不固定时 fixedRate 会让任务堆积。</p>
+     *
+     * <p><b>必须加分布式锁</b>：本地消息投递是「至少一次」语义，下游接口靠状态位幂等，
+     * 但两个实例同时扫到同一条消息会同时投递——评分累加、会员成长值累加这类
+     * 「增量更新」下游一旦被执行两次就变成脏数据（+1 评分变 +2）。
+     * 加锁保证同一时刻只有一个实例在投递，另一实例本轮跳过、30 秒后再来，
+     * 消息仍在表里不会丢。</p>
      */
     @Scheduled(fixedDelay = 30_000, initialDelay = 20_000)
     public void dispatch() {
+        boolean acquired = distributedLock.runWithLock(LOCK_KEY, LOCK_TTL, this::dispatchBatch);
+        if (!acquired) {
+            log.debug("本地消息投递：未抢到锁，本轮跳过（其他实例正在执行）");
+        }
+    }
+
+    private void dispatchBatch() {
         List<LocalMessage> messages = localMessageMapper.listPending(LocalDateTime.now(), BATCH_SIZE);
         if (messages.isEmpty()) {
             return;

@@ -90,6 +90,14 @@ public class AdminOrderController {
         return Result.success();
     }
 
+    @Operation(summary = "平台回复评价", description = "商家未回复时平台代答，或对统一口径的说明做补充")
+    @PostMapping("/review/{reviewId}/reply")
+    public Result<ReviewVO> replyReview(@PathVariable("reviewId") Long reviewId,
+                                        @RequestParam("reply") String reply) {
+        // 管理员不限门店：传 null 表示不做归属校验
+        return Result.success(reviewService.reply(reviewId, (java.util.Collection<Long>) null, reply));
+    }
+
     @Operation(summary = "平台数据总览")
     @GetMapping("/overview")
     public Result<java.util.Map<String, Object>> overview(

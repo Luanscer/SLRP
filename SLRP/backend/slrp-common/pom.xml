@@ -36,6 +36,12 @@
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- 分布式锁用；optional 避免网关（WebFlux）被动引入阻塞式 Redis 客户端 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!-- 必选 -->
         <dependency>

@@ -12,7 +12,7 @@
       </div>
 
       <el-table v-loading="loading" :data="rows" empty-text="暂无评价">
-        <el-table-column label="用户" width="160">
+        <el-table-column label="用户" width="140">
           <template #default="{ row }">
             <div style="display: flex; align-items: center; gap: 8px">
               <el-avatar :size="28" :src="row.userAvatar || ''">
@@ -25,46 +25,49 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="项目 / 门店" min-width="170">
+        <el-table-column label="项目 / 门店" min-width="150">
           <template #default="{ row }">
             <div class="ellipsis">{{ row.activityTitle }}</div>
             <div class="muted ellipsis" style="font-size: 12px">门店 ID {{ row.venueId }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="评分" width="140">
+        <el-table-column label="评分" width="110">
           <template #default="{ row }">
             <el-rate :model-value="row.rating" disabled size="small" />
           </template>
         </el-table-column>
-        <el-table-column label="评价内容" min-width="240">
+        <el-table-column label="评价内容" min-width="190">
           <template #default="{ row }">
             <div class="ellipsis-2" :title="row.content">{{ row.content || '（无文字内容）' }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="商家回复" min-width="150">
+        <el-table-column label="商家回复" min-width="130">
           <template #default="{ row }">
             <span class="muted" style="font-size: 12px">{{ row.reply || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="95" align="center">
+        <el-table-column label="状态" width="85" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
               {{ row.status === 1 ? '展示中' : '已隐藏' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="评价时间" width="150">
+        <el-table-column label="评价时间" width="135">
           <template #default="{ row }">{{ dt(row.createTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="110" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
+            <el-button text type="primary" size="small" @click="openReply(row)">
+              {{ row.reply ? '改回复' : '代回复' }}
+            </el-button>
             <el-button
               text
               :type="row.status === 1 ? 'danger' : 'success'"
               size="small"
               @click="toggle(row)"
             >
-              {{ row.status === 1 ? '隐藏' : '恢复展示' }}
+              {{ row.status === 1 ? '隐藏' : '恢复' }}
             </el-button>
           </template>
         </el-table-column>
@@ -82,6 +85,34 @@
         />
       </div>
     </div>
+
+    <el-dialog v-model="dialogVisible" title="平台回复评价" width="520px">
+      <div v-if="current" class="quote">
+        <div class="quote-head">
+          <el-rate :model-value="current.rating" disabled size="small" />
+          <span class="muted" style="font-size: 12px; margin-left: 8px">
+            {{ current.userNickname }} · 门店 ID {{ current.venueId }}
+          </span>
+        </div>
+        <div class="quote-body">{{ current.content || '（无文字内容）' }}</div>
+      </div>
+      <el-input
+        v-model="replyText"
+        type="textarea"
+        :rows="4"
+        maxlength="500"
+        show-word-limit
+        placeholder="平台代商家回复，或对统一口径做补充说明……"
+        style="margin-top: 12px"
+      />
+      <div class="muted" style="font-size: 12px; margin-top: 6px">
+        平台回复与商家回复共用同一字段，以最后一次提交为准。
+      </div>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitReply">提交</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -97,6 +128,34 @@ const total = ref(0)
 const status = ref(1)
 const pageNum = ref(1)
 const pageSize = ref(10)
+
+const dialogVisible = ref(false)
+const submitting = ref(false)
+const current = ref(null)
+const replyText = ref('')
+
+function openReply(row) {
+  current.value = row
+  replyText.value = row.reply || ''
+  dialogVisible.value = true
+}
+
+async function submitReply() {
+  const text = (replyText.value || '').trim()
+  if (!text) {
+    ElMessage.warning('请填写回复内容')
+    return
+  }
+  submitting.value = true
+  try {
+    await adminOrderApi.replyReview(current.value.id, { reply: text })
+    ElMessage.success('回复已发布')
+    dialogVisible.value = false
+    load()
+  } finally {
+    submitting.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -147,5 +206,23 @@ onMounted(load)
   overflow: hidden;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.quote {
+  background: #f7f8fa;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.quote-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.quote-body {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #1f2329;
 }
 </style>

@@ -1,4 +1,4 @@
-﻿import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 
 /**
  * 商家端（B）与管理员端（A）共用一套 Layout：
@@ -53,6 +53,12 @@ const routes = [
         name: 'merchant-refunds',
         component: () => import('@/views/merchant/RefundAudit.vue'),
         meta: { title: '退款审核', role: 'MERCHANT', group: '商家中心' }
+      },
+      {
+        path: 'merchant/reviews',
+        name: 'merchant-reviews',
+        component: () => import('@/views/merchant/ReviewManage.vue'),
+        meta: { title: '评价管理', role: 'MERCHANT', group: '商家中心' }
       },
       {
         path: 'merchant/verify',
