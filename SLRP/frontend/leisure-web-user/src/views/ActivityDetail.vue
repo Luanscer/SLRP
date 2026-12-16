@@ -77,38 +77,48 @@
         <p class="desc" v-if="activity.description">{{ activity.description }}</p>
       </div>
 
-      <!-- 场次日历（37 格：前天 ~ 今天+34，以两月月历形式直接展示） -->
+      <!-- 场次日历（37 格：前天 ~ 今天+34） -->
       <div class="card block" ref="calendarRef">
         <div class="block-head">
-          <h2 class="block-title">日历</h2>
+          <div>
+            <h2 class="block-title">选择日期</h2>
+            <span class="muted"
+              >可预约今天起 {{ bookingWindowDays }} 天内的场次；更早的日期可查看不可预约</span
+            >
+          </div>
+          <el-button link type="primary" :icon="Calendar" @click="openOverview">
+            日历
+          </el-button>
         </div>
 
-        <div class="ov-legend">
-          <span><i class="dot onsale"></i>可预约</span>
-          <span><i class="dot coming"></i>未开售</span>
-          <span><i class="dot past"></i>已结束（仅查看）</span>
-          <span><i class="dot unknown"></i>----（未知）</span>
-        </div>
-
-        <div class="ov-months">
-          <div v-for="m in allMonths" :key="m.key" class="ov-month">
-            <div class="ov-month-title">{{ m.year }}年{{ m.month }}月</div>
-            <div class="ov-week">
-              <span v-for="w in weekNames" :key="w">{{ w }}</span>
-            </div>
-            <div class="ov-grid">
-              <span v-for="n in m.lead" :key="'lead' + n" class="ov-cell out"></span>
-              <div
-                v-for="c in m.cells"
-                :key="c.date"
-                :class="['ov-cell', c.dayType ? c.dayType.toLowerCase() : 'out', { on: c.date === activeDate }]"
-                @click="c.dayType && selectFromOverview(c)"
-              >
-                <span class="ov-num">{{ c.dayNum }}</span>
-                <span v-if="c.dayType" class="ov-info">{{ cellInfo(c) }}</span>
-              </div>
+        <div class="dates-wrap">
+          <button class="strip-nav" type="button" aria-label="向左滚动" @click="scrollStrip(-1)">‹</button>
+          <div class="dates" ref="datesRef">
+            <div
+              v-for="d in calendar"
+              :key="d.date"
+              :data-date="d.date"
+              :class="['date-item', d.dayType.toLowerCase(), { on: activeDate === d.date }]"
+              @click="selectDay(d)"
+            >
+              <span class="d-label">{{ stripLabel(d) }}</span>
+              <span class="d-sub">{{ d.weekday }}</span>
+              <span class="d-count">
+                <template v-if="d.dayType === 'ONSALE'">
+                  <template v-if="d.priceFrom !== null && d.priceFrom !== undefined">
+                    ¥{{ fmt(d.priceFrom) }} 起
+                  </template>
+                  <template v-else>暂无场次</template>
+                </template>
+                <template v-else-if="d.dayType === 'PAST'">
+                  {{ d.sessionCount ? `${d.sessionCount} 场` : '无场次' }}
+                </template>
+                <template v-else-if="d.dayType === 'COMING_SOON'">未开售</template>
+                <template v-else>----</template>
+              </span>
             </div>
           </div>
+          <button class="strip-nav" type="button" aria-label="向右滚动" @click="scrollStrip(1)">›</button>
         </div>
 
         <!-- 选中日期的内容区 -->
@@ -194,15 +204,57 @@
         </div>
         <el-empty v-else description="还没有评价，来做第一个吧" :image-size="80" />
       </div>
+
+      <!-- 日历：放大的两月月历，可竖向滚动切换月份 -->
+      <el-dialog
+        v-model="overviewVisible"
+        title="日历"
+        width="760px"
+        top="5vh"
+        class="overview-dialog"
+        @opened="scrollOverviewToActive"
+      >
+        <div class="ov-legend">
+          <span><i class="dot onsale"></i>可预约</span>
+          <span><i class="dot coming"></i>未开售</span>
+          <span><i class="dot past"></i>已结束（仅查看）</span>
+          <span><i class="dot unknown"></i>----（未知）</span>
+        </div>
+        <div class="ov-scroll" ref="overviewScrollRef">
+          <div
+            v-for="m in allMonths"
+            :key="m.key"
+            class="ov-month"
+            :data-month="m.key"
+          >
+            <div class="ov-month-title">{{ m.year }}年{{ m.month }}月</div>
+            <div class="ov-week">
+              <span v-for="w in weekNames" :key="w">{{ w }}</span>
+            </div>
+            <div class="ov-grid">
+              <span v-for="n in m.lead" :key="'lead' + n" class="ov-cell out"></span>
+              <div
+                v-for="c in m.cells"
+                :key="c.date"
+                :class="['ov-cell', c.dayType ? c.dayType.toLowerCase() : 'out', { on: c.date === activeDate }]"
+                @click="c.dayType && selectFromOverview(c)"
+              >
+                <span class="ov-num">{{ c.dayNum }}</span>
+                <span v-if="c.dayType" class="ov-info">{{ cellInfo(c) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-dialog>
     </template>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Star } from '@element-plus/icons-vue'
+import { Star, Calendar } from '@element-plus/icons-vue'
 import { activityApi, favoriteApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 
@@ -215,6 +267,9 @@ const loading = ref(false)
 const activeDate = ref('')
 const favorited = ref(false)
 const calendarRef = ref(null)
+const datesRef = ref(null)
+const overviewVisible = ref(false)
+const overviewScrollRef = ref(null)
 const reviews = ref([])
 const reviewTotal = ref(0)
 
@@ -256,6 +311,19 @@ const allMonths = computed(() => {
     return { key, year, month, lead, cells }
   })
 })
+
+/** 打开「日历」弹窗；每次打开都定位到当前选中日期所在月份 */
+function openOverview() {
+  overviewVisible.value = true
+}
+
+function scrollOverviewToActive() {
+  const box = overviewScrollRef.value
+  if (!box) return
+  const target = activeDate.value
+  const el = box.querySelector(`[data-month="${target.slice(0, 7)}"]`)
+  if (el) box.scrollTop = el.offsetTop
+}
 
 function stripLabel(d) {
   if (['今天', '明天', '后天', '昨天', '前天'].includes(d.dateLabel)) return d.dateLabel
@@ -313,6 +381,8 @@ async function load() {
     const list = calendar.value
     const firstOnSale = list.find((d) => d.dayType === 'ONSALE')
     activeDate.value = firstOnSale ? firstOnSale.date : list.length ? list[list.length - 1].date : ''
+    await nextTick()
+    scrollDateIntoView(activeDate.value)
     if (store.isLogin) {
       try {
         favorited.value = await favoriteApi.status(id)
@@ -329,8 +399,24 @@ async function load() {
   }
 }
 
+function selectDay(d) {
+  activeDate.value = d.date
+  scrollDateIntoView(d.date)
+}
+
 function selectFromOverview(c) {
   activeDate.value = c.date
+  overviewVisible.value = false
+  nextTick(() => scrollDateIntoView(c.date))
+}
+
+function scrollDateIntoView(date) {
+  const el = datesRef.value?.querySelector(`[data-date="${date}"]`)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+}
+
+function scrollStrip(dir) {
+  datesRef.value?.scrollBy({ left: dir * 320, behavior: 'smooth' })
 }
 
 function pickSession(s) {
@@ -738,14 +824,12 @@ watch(() => route.params.activityId, load)
   color: var(--ink-3);
 }
 
-/* ---------- 总览弹窗（12306 风格） ---------- */
-.ov-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-bottom: 10px;
-  font-size: 12px;
+/* ---------- 「日历」弹窗：放大的两月月历，竖向滚动 ---------- */
+.ov-scroll {
+  max-height: 62vh;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  padding-right: 4px;
 }
 
 .ov-legend {
@@ -786,15 +870,9 @@ watch(() => route.params.activityId, load)
   border: 1px dashed #d9d9d9;
 }
 
-.ov-months {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
 .ov-month {
-  flex: 1 1 300px;
-  min-width: 280px;
+  width: 100%;
+  margin-bottom: 18px;
 }
 
 .ov-month-title {
