@@ -77,47 +77,109 @@
         <p class="desc" v-if="activity.description">{{ activity.description }}</p>
       </div>
 
-      <!-- 场次日历 -->
+      <!-- 场次日历（37 格：前天 ~ 今天+34） -->
       <div class="card block" ref="calendarRef">
         <div class="block-head">
-          <h2 class="block-title">可预约场次</h2>
-          <span class="muted">每场名额有限，先到先得</span>
+          <div>
+            <h2 class="block-title">选择日期</h2>
+            <span class="muted"
+              >可预约今天起 {{ bookingWindowDays }} 天内的场次；更早的日期可查看不可预约</span
+            >
+          </div>
+          <el-button link type="primary" :icon="Calendar" @click="overviewVisible = true">
+            日期总览（{{ overviewRangeText }}）
+          </el-button>
         </div>
 
-        <div class="cal">
-          <div class="dates">
+        <div class="dates-wrap">
+          <button class="strip-nav" type="button" aria-label="向左滚动" @click="scrollStrip(-1)">‹</button>
+          <div class="dates" ref="datesRef">
             <div
-              v-for="d in dateList"
+              v-for="d in calendar"
               :key="d.date"
-              :class="['date-item', { on: activeDate === d.date }]"
-              @click="activeDate = d.date"
+              :data-date="d.date"
+              :class="['date-item', d.dayType.toLowerCase(), { on: activeDate === d.date }]"
+              @click="selectDay(d)"
             >
-              <span class="d-label">{{ d.label }}</span>
-              <span class="d-sub">{{ d.sub }}</span>
-              <span class="d-count">{{ d.count }} 场</span>
+              <span class="d-label">{{ stripLabel(d) }}</span>
+              <span class="d-sub">{{ d.weekday }}</span>
+              <span class="d-count">
+                <template v-if="d.dayType === 'ONSALE'">
+                  <template v-if="d.priceFrom !== null && d.priceFrom !== undefined">
+                    ¥{{ fmt(d.priceFrom) }} 起
+                  </template>
+                  <template v-else>暂无场次</template>
+                </template>
+                <template v-else-if="d.dayType === 'PAST'">
+                  {{ d.sessionCount ? `${d.sessionCount} 场` : '无场次' }}
+                </template>
+                <template v-else-if="d.dayType === 'COMING_SOON'">未开售</template>
+                <template v-else>----</template>
+              </span>
             </div>
+          </div>
+          <button class="strip-nav" type="button" aria-label="向右滚动" @click="scrollStrip(1)">›</button>
+        </div>
+
+        <!-- 选中日期的内容区 -->
+        <div class="day-panel">
+          <div class="day-title">
+            {{ activeDay ? fullDateLabel(activeDay) : '' }}
+            <span v-if="activeDay" class="day-type-tag">{{ dayTypeText(activeDay.dayType) }}</span>
           </div>
 
-          <div class="slots">
-            <div v-if="!slotsOfActiveDate.length" class="empty">
-              当天暂无可约场次，试试其他日期
-            </div>
-            <div
-              v-for="s in slotsOfActiveDate"
-              :key="s.id"
-              :class="['slot', { disabled: !s.bookable }]"
-              @click="pickSession(s)"
-            >
-              <div class="slot-time">{{ s.startTime?.slice(0, 5) }} - {{ s.endTime?.slice(0, 5) }}</div>
-              <div class="slot-meta">
-                <span class="slot-price">¥{{ fmt(s.price) }}</span>
-                <span :class="['slot-left', { danger: s.remainingSeats <= 3 }]">
-                  {{ s.remainingSeats > 0 ? `剩 ${s.remainingSeats} 位` : '已约满' }}
-                </span>
+          <template v-if="activeDay && activeDay.dayType === 'ONSALE'">
+            <div v-if="!activeSessions.length" class="empty">当天暂无可约场次，试试其他日期</div>
+            <div v-else class="slots">
+              <div
+                v-for="s in activeSessions"
+                :key="s.id"
+                :class="['slot', { disabled: !s.bookable }]"
+                @click="pickSession(s)"
+              >
+                <div class="slot-time">
+                  {{ s.startTime?.slice(0, 5) }} - {{ s.endTime?.slice(0, 5) }}
+                </div>
+                <div class="slot-meta">
+                  <span class="slot-price">¥{{ fmt(s.price) }}</span>
+                  <span :class="['slot-left', { danger: s.remainingSeats <= 3 }]">
+                    {{ s.remainingSeats > 0 ? `剩 ${s.remainingSeats} 位` : '已约满' }}
+                  </span>
+                </div>
+                <div class="slot-status" v-if="!s.bookable">{{ s.statusText }}</div>
               </div>
-              <div class="slot-status" v-if="!s.bookable">{{ s.statusText }}</div>
             </div>
-          </div>
+          </template>
+
+          <template v-else-if="activeDay && activeDay.dayType === 'PAST'">
+            <div v-if="!activeSessions.length" class="empty">当天无场次记录</div>
+            <div v-else class="slots">
+              <div v-for="s in activeSessions" :key="s.id" class="slot disabled">
+                <div class="slot-time">
+                  {{ s.startTime?.slice(0, 5) }} - {{ s.endTime?.slice(0, 5) }}
+                </div>
+                <div class="slot-meta">
+                  <span class="slot-price">¥{{ fmt(s.price) }}</span>
+                  <span class="slot-left">{{ s.statusText || '已结束' }}</span>
+                </div>
+              </div>
+            </div>
+            <p class="panel-tip">历史日期仅供查看，已不可预约。</p>
+          </template>
+
+          <template v-else-if="activeDay && activeDay.dayType === 'COMING_SOON'">
+            <div class="empty soon">
+              该日期尚未开售<br />
+              <span class="soon-open">开售时间：{{ fmtOpenTime(activeDay.openTime) }}</span>
+            </div>
+          </template>
+
+          <template v-else-if="activeDay && activeDay.dayType === 'UNKNOWN'">
+            <div class="empty unknown">
+              <span class="dash">----</span><br />
+              该日期场次信息暂未开放
+            </div>
+          </template>
         </div>
       </div>
 
@@ -142,15 +204,52 @@
         </div>
         <el-empty v-else description="还没有评价，来做第一个吧" :image-size="80" />
       </div>
+
+      <!-- 日期总览（12306 风格：两个月日历） -->
+      <el-dialog v-model="overviewVisible" title="选择日期" width="720px" top="6vh" class="overview-dialog">
+        <div class="ov-legend">
+          <span><i class="dot onsale"></i>可预约</span>
+          <span><i class="dot coming"></i>未开售</span>
+          <span><i class="dot past"></i>已结束（仅查看）</span>
+          <span><i class="dot unknown"></i>----（未知）</span>
+        </div>
+        <div class="ov-head" v-if="allMonths.length > 2">
+          <el-button v-if="monthOffset > 0" link size="small" @click="monthOffset--">‹ 上一组</el-button>
+          <span class="muted">共 {{ allMonths.length }} 个月</span>
+          <el-button v-if="monthOffset + 2 < allMonths.length" link size="small" @click="monthOffset++">
+            下一组 ›
+          </el-button>
+        </div>
+        <div class="ov-months">
+          <div v-for="m in overviewMonths" :key="m.key" class="ov-month">
+            <div class="ov-month-title">{{ m.year }}年{{ m.month }}月</div>
+            <div class="ov-week">
+              <span v-for="w in weekNames" :key="w">{{ w }}</span>
+            </div>
+            <div class="ov-grid">
+              <span v-for="n in m.lead" :key="'lead' + n" class="ov-cell out"></span>
+              <div
+                v-for="c in m.cells"
+                :key="c.date"
+                :class="['ov-cell', c.dayType ? c.dayType.toLowerCase() : 'out', { on: c.date === activeDate }]"
+                @click="c.dayType && selectFromOverview(c)"
+              >
+                <span class="ov-num">{{ c.dayNum }}</span>
+                <span v-if="c.dayType" class="ov-info">{{ cellInfo(c) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-dialog>
     </template>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Star } from '@element-plus/icons-vue'
+import { Star, Calendar } from '@element-plus/icons-vue'
 import { activityApi, favoriteApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 
@@ -163,34 +262,93 @@ const loading = ref(false)
 const activeDate = ref('')
 const favorited = ref(false)
 const calendarRef = ref(null)
+const datesRef = ref(null)
+const overviewVisible = ref(false)
+const monthOffset = ref(0)
 const reviews = ref([])
 const reviewTotal = ref(0)
 
+const bookingWindowDays = 14
+const weekNames = ['日', '一', '二', '三', '四', '五', '六']
+
 const memberDiscount = computed(() => store.user?.discount ?? 1)
 
-/** 把后端按日期分组的字典摊平成有序列表，日历只展示有场次的日期 */
-const dateList = computed(() => {
-  const sessions = activity.value?.sessions || []
-  const map = new Map()
-  for (const s of sessions) {
-    const key = s.sessionDate
-    if (!map.has(key)) {
-      map.set(key, { date: key, label: s.dateLabel || key, sub: weekdayOf(key), count: 0 })
-    }
-    map.get(key).count++
+/** 后端返回的 37 格日历（前天 ~ 今天+34） */
+const calendar = computed(() => activity.value?.calendar || [])
+
+const activeDay = computed(() => calendar.value.find((d) => d.date === activeDate.value) || null)
+const activeSessions = computed(() => activeDay.value?.sessions || [])
+
+/** 总览涉及的所有月份（覆盖 37 格所在的所有自然月，通常为 2 个） */
+const allMonths = computed(() => {
+  const days = calendar.value
+  if (!days.length) return []
+  const byDate = new Map(days.map((d) => [d.date, d]))
+  const months = []
+  const seen = new Set()
+  for (const d of days) {
+    const [y, m] = d.date.split('-').map(Number)
+    const key = `${y}-${m}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    months.push({ key, year: y, month: m })
   }
-  return [...map.values()]
+  return months.map(({ key, year, month }) => {
+    const first = new Date(year, month - 1, 1)
+    const lead = first.getDay()
+    const daysInMonth = new Date(year, month, 0).getDate()
+    const cells = []
+    for (let n = 1; n <= daysInMonth; n++) {
+      const date = `${year}-${String(month).padStart(2, '0')}-${String(n).padStart(2, '0')}`
+      const d = byDate.get(date)
+      cells.push({ date, dayNum: n, dayType: d ? d.dayType : null, raw: d || null })
+    }
+    return { key, year, month, lead, cells }
+  })
 })
 
-const slotsOfActiveDate = computed(() => {
-  const sessions = activity.value?.sessions || []
-  return sessions.filter((s) => s.sessionDate === activeDate.value)
+/** 弹窗一次展示两个月（12306 风格），其余月份用上一组/下一组切换 */
+const overviewMonths = computed(() => allMonths.value.slice(monthOffset.value, monthOffset.value + 2))
+
+const overviewRangeText = computed(() => {
+  const list = calendar.value
+  if (!list.length) return ''
+  const a = list[0].date
+  const b = list[list.length - 1].date
+  return `${a.slice(5)} ~ ${b.slice(5)}`
 })
 
-function weekdayOf(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00')
-  const names = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  return names[d.getDay()]
+function stripLabel(d) {
+  if (['今天', '明天', '后天', '昨天', '前天'].includes(d.dateLabel)) return d.dateLabel
+  return d.date.slice(5)
+}
+
+function fullDateLabel(d) {
+  return `${d.date} ${d.weekday}（${stripLabel(d)}）`
+}
+
+function dayTypeText(t) {
+  if (t === 'ONSALE') return '可预约'
+  if (t === 'PAST') return '已结束'
+  if (t === 'COMING_SOON') return '未开售'
+  if (t === 'UNKNOWN') return '未知'
+  return ''
+}
+
+function cellInfo(c) {
+  if (c.dayType === 'ONSALE') {
+    const price = c.raw?.priceFrom
+    return price !== null && price !== undefined ? `¥${fmt(price)}起` : '暂无场次'
+  }
+  if (c.dayType === 'PAST') return '已结束'
+  if (c.dayType === 'COMING_SOON') return '未开售'
+  if (c.dayType === 'UNKNOWN') return '----'
+  return ''
+}
+
+function fmtOpenTime(v) {
+  if (!v) return ''
+  return v.replace('T', ' ').slice(0, 16)
 }
 
 function fmt(v) {
@@ -213,8 +371,11 @@ async function load() {
   loading.value = true
   try {
     activity.value = await activityApi.detail(id)
-    const ds = dateList.value
-    activeDate.value = ds.length ? ds[0].date : ''
+    const list = calendar.value
+    const firstOnSale = list.find((d) => d.dayType === 'ONSALE')
+    activeDate.value = firstOnSale ? firstOnSale.date : list.length ? list[list.length - 1].date : ''
+    await nextTick()
+    scrollDateIntoView(activeDate.value)
     if (store.isLogin) {
       try {
         favorited.value = await favoriteApi.status(id)
@@ -231,6 +392,26 @@ async function load() {
   }
 }
 
+function selectDay(d) {
+  activeDate.value = d.date
+  scrollDateIntoView(d.date)
+}
+
+function selectFromOverview(c) {
+  activeDate.value = c.date
+  overviewVisible.value = false
+  nextTick(() => scrollDateIntoView(c.date))
+}
+
+function scrollDateIntoView(date) {
+  const el = datesRef.value?.querySelector(`[data-date="${date}"]`)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+}
+
+function scrollStrip(dir) {
+  datesRef.value?.scrollBy({ left: dir * 320, behavior: 'smooth' })
+}
+
 function pickSession(s) {
   if (!s.bookable) {
     ElMessage.warning(s.statusText || '该场次不可预约')
@@ -244,7 +425,7 @@ function pickSession(s) {
 }
 
 function scrollToCalendar() {
-  calendarRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  calendarRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 async function toggleFavorite() {
@@ -393,13 +574,18 @@ watch(() => route.params.activityId, load)
 
 .block-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 14px;
 }
 
 .block-head .block-title {
-  margin: 0;
+  margin-bottom: 4px;
+}
+
+.block-head .muted {
+  font-size: 12px;
 }
 
 .highlights {
@@ -425,30 +611,51 @@ watch(() => route.params.activityId, load)
   white-space: pre-wrap;
 }
 
-.cal {
+/* ---------- 37 格日期条 ---------- */
+.dates-wrap {
   display: flex;
-  gap: 18px;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.strip-nav {
+  flex-shrink: 0;
+  width: 26px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-3);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.strip-nav:hover {
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .dates {
-  width: 132px;
-  flex-shrink: 0;
+  flex: 1;
   display: flex;
-  flex-direction: column;
   gap: 8px;
-  max-height: 380px;
-  overflow-y: auto;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
 }
 
 .date-item {
-  padding: 10px 12px;
+  flex: 0 0 88px;
+  padding: 8px 6px;
   border-radius: 8px;
   border: 1px solid var(--line);
   cursor: pointer;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
   transition: all 0.15s;
+  scroll-snap-align: center;
+  text-align: center;
 }
 
 .date-item:hover {
@@ -459,6 +666,20 @@ watch(() => route.params.activityId, load)
   background: var(--brand);
   border-color: var(--brand);
   color: #fff;
+}
+
+.date-item.past {
+  color: var(--ink-3);
+  background: #fafafa;
+}
+
+.date-item.coming_soon .d-count {
+  color: #fa8c16;
+}
+
+.date-item.unknown .d-count {
+  color: #bfbfbf;
+  letter-spacing: 1px;
 }
 
 .d-label {
@@ -473,11 +694,36 @@ watch(() => route.params.activityId, load)
 
 .d-count {
   font-size: 11px;
-  opacity: 0.75;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* 选中日期内容区 */
+.day-panel {
+  margin-top: 14px;
+  border-top: 1px dashed var(--line);
+  padding-top: 14px;
+}
+
+.day-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.day-type-tag {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-3);
+  background: var(--bg);
+  padding: 1px 8px;
+  border-radius: 10px;
 }
 
 .slots {
-  flex: 1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 12px;
@@ -544,11 +790,189 @@ watch(() => route.params.activityId, load)
 }
 
 .empty {
-  grid-column: 1 / -1;
   text-align: center;
   color: var(--ink-3);
   font-size: 13px;
-  padding: 40px 0;
+  padding: 30px 0;
+}
+
+.empty .dash {
+  font-size: 20px;
+  letter-spacing: 2px;
+  color: #bfbfbf;
+}
+
+.empty.soon-open {
+  color: #fa8c16;
+}
+
+.soon-open {
+  color: #fa8c16;
+  font-size: 12px;
+}
+
+.panel-tip {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ---------- 总览弹窗（12306 风格） ---------- */
+.ov-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.ov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-bottom: 14px;
+}
+
+.ov-legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.dot.onsale {
+  background: #fff2e8;
+  border: 1px solid var(--brand);
+}
+
+.dot.coming {
+  background: #fffbe6;
+  border: 1px solid #fa8c16;
+}
+
+.dot.past {
+  background: #f5f5f5;
+  border: 1px solid #d9d9d9;
+}
+
+.dot.unknown {
+  background: #fff;
+  border: 1px dashed #d9d9d9;
+}
+
+.ov-months {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.ov-month {
+  flex: 1 1 300px;
+  min-width: 280px;
+}
+
+.ov-month-title {
+  text-align: center;
+  font-weight: 600;
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+.ov-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-3);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ov-cell {
+  min-height: 52px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.ov-cell.out {
+  cursor: default;
+  color: #d9d9d9;
+}
+
+.ov-cell.onsale {
+  background: #fff2e8;
+  border-color: #ffd8c2;
+}
+
+.ov-cell.onsale:hover {
+  border-color: var(--brand);
+}
+
+.ov-cell.coming_soon {
+  background: #fffbe6;
+  border-color: #ffe58f;
+}
+
+.ov-cell.past {
+  background: #f5f5f5;
+  color: #bfbfbf;
+}
+
+.ov-cell.unknown {
+  background: #fff;
+  border: 1px dashed #e5e5e5;
+  color: #bfbfbf;
+  cursor: default;
+}
+
+.ov-cell.on {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.ov-cell.on .ov-info {
+  color: #fff;
+}
+
+.ov-num {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ov-info {
+  font-size: 10px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  transform: scale(0.92);
+}
+
+.ov-cell.onsale .ov-info {
+  color: var(--brand);
+}
+
+.ov-cell.coming_soon .ov-info {
+  color: #fa8c16;
 }
 
 .reviews {
@@ -606,13 +1030,8 @@ watch(() => route.params.activityId, load)
   .gallery {
     width: 100%;
   }
-  .cal {
+  .block-head {
     flex-direction: column;
-  }
-  .dates {
-    width: 100%;
-    flex-direction: row;
-    overflow-x: auto;
   }
 }
 </style>

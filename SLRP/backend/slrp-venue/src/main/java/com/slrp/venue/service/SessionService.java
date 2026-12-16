@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.slrp.api.dto.SessionDTO;
 import com.slrp.api.dto.StockChangeDTO;
+import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.exception.BizException;
 import com.slrp.common.result.ResultCode;
+import com.slrp.venue.dto.CalendarDayVO;
 import com.slrp.venue.dto.SessionSaveDTO;
 import com.slrp.venue.dto.SessionTemplateSaveDTO;
 import com.slrp.venue.dto.SessionVO;
@@ -23,12 +25,14 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,6 +72,131 @@ public class SessionService {
     private final VenueMapper venueMapper;
 
     /* ==================== C 端：场次日历 ==================== */
+
+    /**
+     * 项目详情页的 37 格日历（今天-2 ~ 今天+34）。
+     *
+     * <p>规则见 {@link CalendarDayVO}：前天/昨天可看不可订；今天起 14 天可订；
+     * 之后 7 天只给开售时间；最后 14 天只给日期。</p>
+     */
+    public List<CalendarDayVO> calendarDays(Long activityId) {
+        Activity activity = activityMapper.selectById(activityId);
+        if (activity == null) {
+            throw new BizException(ResultCode.ACTIVITY_NOT_FOUND);
+        }
+        LocalDate today = LocalDate.now();
+        LocalDate first = today.minusDays(CommonConstants.CALENDAR_PAST_DAYS);
+        LocalDate last = today.plusDays(CommonConstants.CALENDAR_FUTURE_DAYS - 1L);
+
+        List<Session> sessions = sessionMapper.listByActivityAndDateRange(activityId, first, last);
+        Map<LocalDate, List<Session>> byDate = new LinkedHashMap<>();
+        for (Session s : sessions) {
+            byDate.computeIfAbsent(s.getSessionDate(), k -> new ArrayList<>()).add(s);
+        }
+
+        List<CalendarDayVO> days = new ArrayList<>(CommonConstants.CALENDAR_TOTAL_DAYS);
+        LocalDate onSaleEnd = today.plusDays(CommonConstants.BOOKING_WINDOW_DAYS - 1L);
+        LocalDate comingEnd = onSaleEnd.plusDays(CommonConstants.SALE_REMIND_DAYS);
+        for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
+            List<Session> daySessions = byDate.getOrDefault(d, Collections.emptyList());
+            daySessions.sort(Comparator.comparing(Session::getStartTime));
+
+            String dayType;
+            if (d.isBefore(today)) {
+                dayType = CalendarDayVO.DAY_PAST;
+            } else if (!d.isAfter(onSaleEnd)) {
+                dayType = CalendarDayVO.DAY_ONSALE;
+            } else if (!d.isAfter(comingEnd)) {
+                dayType = CalendarDayVO.DAY_COMING_SOON;
+            } else {
+                dayType = CalendarDayVO.DAY_UNKNOWN;
+            }
+
+            CalendarDayVO vo = CalendarDayVO.builder()
+                    .date(d)
+                    .dayType(dayType)
+                    .dateLabel(dayLabel(d, today))
+                    .weekday(weekdayLabel(d))
+                    .sessionCount(0)
+                    .bookable(Boolean.FALSE)
+                    .onSale(Boolean.TRUE)
+                    .build();
+
+            if (CalendarDayVO.DAY_PAST.equals(dayType)) {
+                List<SessionVO> vos = new ArrayList<>();
+                for (Session s : daySessions) {
+                    SessionVO sv = toVO(s, today);
+                    sv.setBookable(Boolean.FALSE);
+                    vos.add(sv);
+                }
+                vo.setSessions(vos);
+                vo.setSessionCount(vos.size());
+                vo.setPriceFrom(minPrice(vos));
+                vo.setRemainingSeats(sumRemaining(vos));
+            } else if (CalendarDayVO.DAY_ONSALE.equals(dayType)) {
+                List<SessionVO> vos = new ArrayList<>();
+                for (Session s : daySessions) {
+                    vos.add(toVO(s, today));
+                }
+                vo.setSessions(vos);
+                vo.setSessionCount(vos.size());
+                vo.setPriceFrom(minPrice(vos));
+                vo.setRemainingSeats(sumRemaining(vos));
+                vo.setBookable(vos.stream().anyMatch(sv -> Boolean.TRUE.equals(sv.getBookable())));
+            } else if (CalendarDayVO.DAY_COMING_SOON.equals(dayType)) {
+                // 该日期开始可下订 = 日期 - (可订窗口-1) 的 0 点
+                vo.setOpenTime(d.minusDays(CommonConstants.BOOKING_WINDOW_DAYS - 1L).atStartOfDay());
+                vo.setOnSale(Boolean.FALSE);
+                vo.setSessions(Collections.emptyList());
+            } else {
+                vo.setOnSale(Boolean.FALSE);
+                vo.setSessions(Collections.emptyList());
+            }
+            days.add(vo);
+        }
+        return days;
+    }
+
+    private BigDecimal minPrice(List<SessionVO> vos) {
+        return vos.stream().map(SessionVO::getPrice)
+                .filter(p -> p != null)
+                .min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    private int sumRemaining(List<SessionVO> vos) {
+        return vos.stream().mapToInt(v -> v.getRemainingSeats() == null ? 0 : v.getRemainingSeats()).sum();
+    }
+
+    private String weekdayLabel(LocalDate date) {
+        return switch (date.getDayOfWeek()) {
+            case MONDAY -> "周一";
+            case TUESDAY -> "周二";
+            case WEDNESDAY -> "周三";
+            case THURSDAY -> "周四";
+            case FRIDAY -> "周五";
+            case SATURDAY -> "周六";
+            case SUNDAY -> "周日";
+        };
+    }
+
+    private String dayLabel(LocalDate date, LocalDate today) {
+        if (date.equals(today)) {
+            return "今天";
+        }
+        if (date.equals(today.plusDays(1))) {
+            return "明天";
+        }
+        if (date.equals(today.plusDays(2))) {
+            return "后天";
+        }
+        if (date.equals(today.minusDays(1))) {
+            return "昨天";
+        }
+        if (date.equals(today.minusDays(2))) {
+            return "前天";
+        }
+        return date.format(DATE_LABEL);
+    }
 
     /**
      * 某项目未来 N 天的场次日历，按日期分组。

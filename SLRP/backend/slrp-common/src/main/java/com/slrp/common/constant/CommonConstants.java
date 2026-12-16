@@ -52,4 +52,19 @@ public final class CommonConstants {
 
     /** 通用禁用状态 */
     public static final int STATUS_DISABLED = 0;
+
+    /** 可下单窗口：含今天在内共 14 天（今天 ~ today+13） */
+    public static final int BOOKING_WINDOW_DAYS = 14;
+
+    /** 未开售但可订阅提醒的天数：紧接可下单窗口之后的 7 天 */
+    public static final int SALE_REMIND_DAYS = 7;
+
+    /** 日历向前展示的天数（前天、昨天） */
+    public static final int CALENDAR_PAST_DAYS = 2;
+
+    /** 日历向后展示的天数（今天起 35 天 = 5 周：14 可订 + 7 待开售 + 14 未知） */
+    public static final int CALENDAR_FUTURE_DAYS = 35;
+
+    /** 日历总格数 = 2 + 35 = 37 */
+    public static final int CALENDAR_TOTAL_DAYS = CALENDAR_PAST_DAYS + CALENDAR_FUTURE_DAYS;
 }

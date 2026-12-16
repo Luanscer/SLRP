@@ -55,6 +55,12 @@ public class ActivityController {
         return Result.success(sessionService.calendar(activityId, days));
     }
 
+    @Operation(summary = "37 格日历", description = "前天 ~ 今天+34，分 PAST / ONSALE / COMING_SOON / UNKNOWN 四段")
+    @GetMapping("/{activityId}/calendar-days")
+    public Result<List<com.slrp.venue.dto.CalendarDayVO>> calendarDays(@PathVariable Long activityId) {
+        return Result.success(sessionService.calendarDays(activityId));
+    }
+
     @Operation(summary = "退改规则说明", description = "供详情页展示「提前多久退、扣多少」")
     @GetMapping("/{activityId}/refund-rule")
     public Result<String> refundRule(@PathVariable Long activityId,

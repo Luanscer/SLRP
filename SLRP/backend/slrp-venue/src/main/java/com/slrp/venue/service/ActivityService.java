@@ -130,11 +130,13 @@ public class ActivityService {
         List<ActivityVO> vos = toVOList(List.of(activity), lat, lng, true);
         ActivityVO vo = vos.get(0);
 
-        // 场次日历（未来 14 天）
-        Map<String, List<com.slrp.venue.dto.SessionVO>> calendar =
-                sessionService.calendar(activityId, 14);
-        List<com.slrp.venue.dto.SessionVO> flat = calendar.values().stream()
-                .flatMap(List::stream).collect(Collectors.toList());
+        // 场次日历（37 格：前天 ~ 今天+34）
+        List<com.slrp.venue.dto.CalendarDayVO> days = sessionService.calendarDays(activityId);
+        vo.setCalendar(days);
+        List<com.slrp.venue.dto.SessionVO> flat = days.stream()
+                .filter(d -> com.slrp.venue.dto.CalendarDayVO.DAY_ONSALE.equals(d.getDayType()))
+                .flatMap(d -> d.getSessions().stream())
+                .collect(Collectors.toList());
         vo.setSessions(flat);
         // 退改规则文案（项目级 > 门店级 > 平台默认，由规则引擎自行解析）
         vo.setRefundRuleText(refundRuleService.describe(activityId, activity.getVenueId()));

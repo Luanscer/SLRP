@@ -619,6 +619,12 @@ public class OrderService {
         if (status == 4) {
             return "该场次已结束";
         }
+        // 仅支持预约可订窗口（含今天共 14 天）内的场次；与 venue 服务的日历分段保持一致
+        if (session.getSessionDate() != null
+                && session.getSessionDate().isAfter(java.time.LocalDate.now()
+                        .plusDays(com.slrp.common.constant.CommonConstants.BOOKING_WINDOW_DAYS - 1L))) {
+            return "仅支持预约 " + com.slrp.common.constant.CommonConstants.BOOKING_WINDOW_DAYS + " 天内的场次";
+        }
         LocalDateTime start = session.resolveStartDateTime();
         if (start != null && start.isBefore(LocalDateTime.now().plusMinutes(30))) {
             return "距开场不足 30 分钟，已停止预约";

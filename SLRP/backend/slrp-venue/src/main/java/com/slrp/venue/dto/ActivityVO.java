@@ -86,6 +86,9 @@ public class ActivityVO implements Serializable {
 
     private LocalDateTime createTime;
 
-    /** 详情页才填充的场次日历 */
+    /** 详情页才填充的场次日历（仅可订窗口内的场次，保留兼容） */
     private List<SessionVO> sessions;
+
+    /** 详情页才填充的 37 格日历（前天 ~ 今天+34，含 PAST / ONSALE / COMING_SOON / UNKNOWN） */
+    private List<CalendarDayVO> calendar;
 }
