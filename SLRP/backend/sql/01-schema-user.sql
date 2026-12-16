@@ -26,6 +26,7 @@ CREATE TABLE t_user
     role         VARCHAR(20)     NOT NULL DEFAULT 'USER' COMMENT '角色 USER/MERCHANT/ADMIN',
     merchant_id  BIGINT UNSIGNED          DEFAULT NULL COMMENT '所属商家 ID（role=MERCHANT 时有效）',
     status       TINYINT         NOT NULL DEFAULT 1 COMMENT '状态 0禁用 1正常',
+    token_version INT            NOT NULL DEFAULT 0 COMMENT '令牌版本号（停用/改密/注销时自增，旧 JWT 即时失效）',
     last_login   DATETIME                 DEFAULT NULL COMMENT '最后登录时间',
     create_time  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

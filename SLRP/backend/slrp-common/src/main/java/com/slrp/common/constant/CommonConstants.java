@@ -38,6 +38,9 @@ public final class CommonConstants {
     /** 角色：平台管理员 */
     public static final String ROLE_ADMIN = "ADMIN";
 
+    /** 令牌版本号缓存键前缀：slrp:auth:ver:{userId}，值为该用户当前有效的令牌版本号 */
+    public static final String AUTH_VERSION_KEY_PREFIX = "slrp:auth:ver:";
+
     /** 逻辑删除：未删除 */
     public static final int NOT_DELETED = 0;
 

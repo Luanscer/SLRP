@@ -25,6 +25,8 @@ public final class JwtUtils {
     public static final String CLAIM_PHONE = "phone";
     public static final String CLAIM_ROLE = "role";
     public static final String CLAIM_MERCHANT_ID = "merchantId";
+    /** 令牌版本号：与 t_user.token_version 一致，不一致即视为已被吊销 */
+    public static final String CLAIM_TOKEN_VERSION = "ver";
 
     /**
      * 生成密钥。HS256 要求密钥长度不小于 256 bit（32 字节），不足时右侧补零。
@@ -47,11 +49,22 @@ public final class JwtUtils {
      */
     public static String createToken(String secret, long expireSecs, Long userId, String username,
                                      String phone, String role, Long merchantId) {
+        return createToken(secret, expireSecs, userId, username, phone, role, merchantId, 0);
+    }
+
+    /**
+     * 签发令牌（带令牌版本号）。
+     * <p>版本号写入 {@code ver} claim，网关校验时与 Redis 中该用户当前的版本号比对；
+     * 停用 / 改密 / 注销 / 绑定商家身份时版本号自增，旧令牌立即失效。</p>
+     */
+    public static String createToken(String secret, long expireSecs, Long userId, String username,
+                                     String phone, String role, Long merchantId, int tokenVersion) {
         long now = System.currentTimeMillis();
         Map<String, Object> claims = new HashMap<>(8);
         claims.put(CLAIM_USERNAME, username);
         claims.put(CLAIM_PHONE, phone);
         claims.put(CLAIM_ROLE, role);
+        claims.put(CLAIM_TOKEN_VERSION, tokenVersion);
         if (merchantId != null) {
             claims.put(CLAIM_MERCHANT_ID, merchantId);
         }

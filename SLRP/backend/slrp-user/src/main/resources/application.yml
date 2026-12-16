@@ -25,9 +25,11 @@ spring:
         enabled: false
   data:
     redis:
+      # 与网关使用同一个库（db0）：令牌版本号 slrp:auth:ver:{userId} 由用户服务写入、网关读取，
+      # 两边必须在同一 database，否则网关永远读不到版本号（会被当作登录失效）。
       host: localhost
       port: 6379
-      database: 1
+      database: 0
       timeout: 3000ms
       lettuce:
         pool:
@@ -43,6 +45,11 @@ spring:
     type: caffeine
     caffeine:
       spec: maximumSize=2000,expireAfterWrite=5s
+  cloud:
+    openfeign:
+      circuitbreaker:
+        # 打开 Feign 熔断降级（配合 OrderClientFallbackFactory）
+        enabled: true
 
 mybatis-plus:
   configuration:

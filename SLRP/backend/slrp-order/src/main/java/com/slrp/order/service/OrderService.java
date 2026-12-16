@@ -22,9 +22,11 @@ import com.slrp.order.dto.OrderVO;
 import com.slrp.order.entity.Order;
 import com.slrp.order.entity.OrderItem;
 import com.slrp.order.entity.Refund;
+import com.slrp.order.entity.Review;
 import com.slrp.order.mapper.OrderItemMapper;
 import com.slrp.order.mapper.OrderMapper;
 import com.slrp.order.mapper.RefundMapper;
+import com.slrp.order.mapper.ReviewMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,7 @@ public class OrderService {
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final RefundMapper refundMapper;
+    private final ReviewMapper reviewMapper;
     private final VenueClient venueClient;
     private final UserClient userClient;
     private final LocalMessageService localMessageService;
@@ -499,6 +502,47 @@ public class OrderService {
         return orderMapper.selectCount(new LambdaQueryWrapper<Order>()
                 .eq(Order::getActivityId, activityId)
                 .in(Order::getStatus, List.of(0, 1, 3, 4, 5)));
+    }
+
+    /**
+     * 统计该用户是否存在进行中的订单（待支付 / 待使用 / 退款中）。
+     * <p>账号注销前调用：还有进行中的订单意味着交易尚未了结（可能待支付占着名额，
+     * 或已付款的订单需要退款/核销），此时注销会让资金和库存都不好处理，必须拒绝。</p>
+     */
+    public Long countActiveByUser(Long userId) {
+        return orderMapper.selectCount(new LambdaQueryWrapper<Order>()
+                .eq(Order::getUserId, userId)
+                .in(Order::getStatus, List.of(0, 1, 5)));
+    }
+
+    /**
+     * 账号注销后的订单侧匿名化：抹掉用户填写的联系人与评价上的昵称头像。
+     *
+     * <p>订单、支付、退款记录本身必须保留完整（财务凭证与对账需要，不能物理删除），
+     * 但对用户而言「原数据已消失」——不再有任何能定位到该自然人的信息。
+     * 用户名下的进行中订单在用户服务侧已被拦截，所以这里只处理已完成/已取消
+     * 的历史订单，匿名化不影响任何业务流程。</p>
+     *
+     * @return 处理的行数（订单表 + 评价表），仅作日志与返回用
+     */
+    public Integer anonymizeUser(Long userId) {
+        if (userId == null) {
+            return 0;
+        }
+        // 订单：联系人姓名与手机号替换为统一占位值（列长度远大于该值，无需截断）
+        int orderRows = orderMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
+                .eq(Order::getUserId, userId)
+                .set(Order::getContactName, "已注销用户")
+                .set(Order::getContactPhone, "已注销"));
+
+        // 评价：昵称与头像清空，评价内容保留（属于商家/平台的历史评分，不含直接身份信息）
+        int reviewRows = reviewMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Review>()
+                .eq(Review::getUserId, userId)
+                .set(Review::getUserNickname, "已注销用户")
+                .set(Review::getUserAvatar, ""));
+
+        log.info("账号注销匿名化订单数据 userId={} orderRows={} reviewRows={}", userId, orderRows, reviewRows);
+        return orderRows + reviewRows;
     }
 
     /**

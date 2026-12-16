@@ -76,7 +76,8 @@ export const authApi = {
 export const userApi = {
   profile: () => http.get('/user/user/profile'),
   updateProfile: (data) => http.put('/user/user/profile', data),
-  changePassword: (data) => http.post('/user/user/password', data)
+  changePassword: (data) => http.post('/user/user/password', data),
+  cancelAccount: (data) => http.post('/user/user/cancel', data)
 }
 
 export const venueApi = {

@@ -35,4 +35,16 @@ public class InnerOrderController {
     public Result<Long> countActiveByActivity(@RequestParam("activityId") Long activityId) {
         return Result.success(orderService.countActiveByActivity(activityId));
     }
+
+    @Operation(summary = "统计用户进行中的订单数（注销前校验）")
+    @PostMapping("/count-active-by-user")
+    public Result<Long> countActiveByUser(@RequestParam("userId") Long userId) {
+        return Result.success(orderService.countActiveByUser(userId));
+    }
+
+    @Operation(summary = "账号注销后匿名化订单联系人与评价昵称（仅供用户服务调用）")
+    @PostMapping("/anonymize-user")
+    public Result<Integer> anonymizeUser(@RequestParam("userId") Long userId) {
+        return Result.success(orderService.anonymizeUser(userId));
+    }
 }

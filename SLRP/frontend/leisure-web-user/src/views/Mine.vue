@@ -18,6 +18,7 @@
         <div class="p-actions">
           <el-button @click="editVisible = true">编辑资料</el-button>
           <el-button @click="pwdVisible = true">修改密码</el-button>
+          <el-button type="danger" plain @click="cancelVisible = true">注销账号</el-button>
         </div>
       </div>
 
@@ -174,6 +175,27 @@
       </template>
     </el-dialog>
 
+    <!-- 注销账号 -->
+    <el-dialog v-model="cancelVisible" title="注销账号" width="420px">
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        title="注销后账号无法恢复"
+        description="个人资料、会员权益、优惠券、收藏与浏览记录将被清除，且所有设备上的登录状态立即失效。历史订单与支付记录会依法留存但不再关联你的个人信息。"
+      />
+      <el-form label-width="80px" style="margin-top: 16px">
+        <el-form-item label="登录密码">
+          <el-input v-model="cancelForm.password" type="password" show-password
+            placeholder="请输入登录密码以确认注销" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="cancelVisible = false">我再想想</el-button>
+        <el-button type="danger" :loading="canceling" @click="doCancelAccount">确认注销</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 领券中心 -->
     <el-dialog v-model="couponVisible" title="领券中心" width="520px">
       <div v-if="receivable.length" class="coupon-grid">
@@ -221,9 +243,12 @@ const receivable = ref([])
 const editVisible = ref(false)
 const pwdVisible = ref(false)
 const couponVisible = ref(false)
+const cancelVisible = ref(false)
+const canceling = ref(false)
 
 const editForm = reactive({ username: '', avatar: '', realName: '', gender: 0 })
 const pwdForm = reactive({ oldPassword: '', newPassword: '' })
+const cancelForm = reactive({ password: '' })
 
 const levelName = computed(() => {
   const names = ['普通会员', '银卡会员', '金卡会员', '黑卡会员']
@@ -359,6 +384,24 @@ async function savePassword() {
     router.push('/login')
   } finally {
     saving.value = false
+  }
+}
+
+async function doCancelAccount() {
+  if (!cancelForm.password) {
+    ElMessage.warning('请输入登录密码')
+    return
+  }
+  canceling.value = true
+  try {
+    await userApi.cancelAccount({ password: cancelForm.password })
+    ElMessage.success('账号已注销')
+    cancelVisible.value = false
+    cancelForm.password = ''
+    store.logout()
+    router.push('/login')
+  } finally {
+    canceling.value = false
   }
 }
 

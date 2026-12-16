@@ -2,18 +2,26 @@ package com.slrp.user.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.slrp.api.client.OrderClient;
 import com.slrp.api.dto.UserDTO;
 import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.exception.BizException;
+import com.slrp.common.result.Result;
 import com.slrp.common.result.ResultCode;
 import com.slrp.user.config.UserProperties;
 import com.slrp.user.dto.LoginDTO;
 import com.slrp.user.dto.LoginVO;
 import com.slrp.user.dto.RegisterDTO;
 import com.slrp.user.dto.UpdateProfileDTO;
+import com.slrp.user.entity.BrowseHistory;
+import com.slrp.user.entity.Favorite;
 import com.slrp.user.entity.Member;
 import com.slrp.user.entity.User;
+import com.slrp.user.entity.UserCoupon;
+import com.slrp.user.mapper.BrowseHistoryMapper;
+import com.slrp.user.mapper.FavoriteMapper;
 import com.slrp.user.mapper.MemberMapper;
+import com.slrp.user.mapper.UserCouponMapper;
 import com.slrp.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,9 +45,14 @@ public class UserService {
 
     private final UserMapper userMapper;
     private final MemberMapper memberMapper;
+    private final UserCouponMapper userCouponMapper;
+    private final FavoriteMapper favoriteMapper;
+    private final BrowseHistoryMapper browseHistoryMapper;
     private final SmsService smsService;
     private final TokenService tokenService;
+    private final TokenVersionService tokenVersionService;
     private final LoginGuard loginGuard;
+    private final OrderClient orderClient;
     private final BCryptPasswordEncoder passwordEncoder;
     private final UserProperties properties;
 
@@ -73,6 +86,7 @@ public class UserService {
         memberMapper.insert(member);
 
         log.info("新用户注册成功 userId={} phone={}", user.getId(), dto.getPhone());
+        tokenVersionService.refresh(user);
         return tokenService.issue(user, member);
     }
 
@@ -144,6 +158,8 @@ public class UserService {
 
         Member member = memberMapper.selectOne(new LambdaQueryWrapper<Member>()
                 .eq(Member::getUserId, user.getId()));
+        // 登录成功刷新令牌版本号缓存，确保网关一定能读到当前版本
+        tokenVersionService.refresh(user);
         return tokenService.issue(user, member);
     }
 
@@ -186,6 +202,8 @@ public class UserService {
 
     /**
      * 修改密码：需校验原密码。
+     * <p>改密后所有已签发的旧令牌立即失效（token_version 自增），
+     * 防止密码泄露后旧会话继续可用。</p>
      */
     @Transactional(rollbackFor = Exception.class)
     public void changePassword(Long userId, String oldPassword, String newPassword) {
@@ -194,6 +212,7 @@ public class UserService {
             throw new BizException(ResultCode.PASSWORD_ERROR, "原密码不正确");
         }
         user.setPassword(passwordEncoder.encode(newPassword));
+        tokenVersionService.bump(user);
         userMapper.updateById(user);
     }
 
@@ -253,8 +272,9 @@ public class UserService {
      * 管理员账号不降级：若该用户本身是 ADMIN，保持 ADMIN（管理员兼商家是合法状态，
      * 但降成 MERCHANT 会让他丢掉平台管理权限）。</p>
      *
-     * <p><b>注意：</b>JWT 里的 role 是签发时固化的，用户必须重新登录才能拿到 MERCHANT 令牌。
-     * 无状态令牌不做服务端吊销/刷新是刻意取舍，见文档「已知行为」。</p>
+     * <p><b>注意：</b>JWT 里的 role 是签发时固化的。绑定商家后 token_version 自增，
+     * 旧令牌立即失效，商家需用新身份重新登录——既拿到 MERCHANT 令牌，也避免
+     * 旧 USER 令牌继续以旧角色访问。</p>
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean bindMerchant(Long userId, Long merchantId) {
@@ -268,9 +288,11 @@ public class UserService {
         if (merchantId.equals(user.getMerchantId()) && CommonConstants.ROLE_MERCHANT.equals(user.getRole())) {
             return true;
         }
+        int newVersion = tokenVersionService.bump(user);
         LambdaUpdateWrapper<User> update = new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
-                .set(User::getMerchantId, merchantId);
+                .set(User::getMerchantId, merchantId)
+                .set(User::getTokenVersion, newVersion);
         if (!CommonConstants.ROLE_ADMIN.equals(user.getRole())) {
             update.set(User::getRole, CommonConstants.ROLE_MERCHANT);
         }
@@ -324,10 +346,102 @@ public class UserService {
         return userMapper.selectPage(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pageNum, pageSize), wrapper);
     }
 
+    /**
+     * 启用 / 禁用用户。
+     * <p>禁用时同步自增 token_version，已签发的 JWT 立即失效；
+     * 重新启用不会恢复旧令牌，用户需要重新登录。</p>
+     */
     @Transactional(rollbackFor = Exception.class)
     public void toggleStatus(Long userId, Integer status) {
         User user = getById(userId);
         user.setStatus(status);
+        if (status != null && status == CommonConstants.STATUS_DISABLED) {
+            tokenVersionService.bump(user);
+        }
         userMapper.updateById(user);
+    }
+
+    /* ==================== 账号注销 ==================== */
+
+    /**
+     * 用户自助注销账号。
+     *
+     * <p><b>真实业务下的注销逻辑</b>：
+     * <ol>
+     *   <li>重新校验当前密码，防止他人拿到已登录设备后顺手注销；</li>
+     *   <li>检查是否存在进行中的订单（待支付 / 待使用 / 退款中），有则拒绝，
+     *       交易未了结时注销会让资金和库存无法处理；</li>
+     *   <li>注销后对用户而言「原有数据消失」：账号行逻辑删除并匿名化（手机号替换为
+     *       唯一墓碑值以释放唯一索引，昵称 / 头像 / 实名 / 生日清空），会员、优惠券、
+     *       收藏、足迹全部逻辑删除；</li>
+     *   <li>订单、支付、退款记录保留（财务凭证与对账必须留存），但呼叫订单服务把
+     *       联系人姓名手机号、评价昵称头像匿名化；</li>
+     *   <li>token_version 自增并写入 Redis，所有旧令牌立即失效，前端跳转登录页。</li>
+     * </ol>
+     *
+     * <p>释放手机号唯一索引后，同一手机号可重新注册为全新账号（全新的 userId、
+     * 会员等级从零开始），旧账号数据对用户不再可见。</p>
+     *
+     * @param userId   当前登录用户 ID
+     * @param password 当前密码（明文，用于重新校验）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelAccount(Long userId, String password) {
+        User user = getById(userId);
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new BizException(ResultCode.PASSWORD_ERROR, "密码不正确，无法注销账号");
+        }
+        if (CommonConstants.ROLE_ADMIN.equals(user.getRole())) {
+            throw new BizException(ResultCode.FORBIDDEN, "管理员账号不支持自助注销");
+        }
+        if (CommonConstants.ROLE_MERCHANT.equals(user.getRole())) {
+            throw new BizException(ResultCode.FORBIDDEN, "商家账号不支持自助注销，请联系平台处理");
+        }
+
+        // 1) 存在进行中的订单时拒绝注销（订单服务不可用时同样拒绝，避免误注销）
+        Result<Long> active = orderClient.countActiveByUser(userId);
+        if (active == null || !active.isSuccess()) {
+            throw new BizException(ResultCode.SYSTEM_ERROR,
+                    active == null ? "订单服务暂不可用，请稍后重试" : active.getMessage());
+        }
+        if (active.getData() != null && active.getData() > 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "存在未完成的订单，请先处理后再注销");
+        }
+
+        // 2) 旧令牌立即失效
+        int newVersion = tokenVersionService.bump(user);
+
+        // 3) 账号逻辑删除 + 匿名化：手机号改为唯一墓碑值以释放 uk_phone，
+        //    其余能识别自然人的字段全部清空；deleted=1 后前台查询全部不可见
+        String tombstone = "del_" + java.util.UUID.randomUUID()
+                .toString().replace("-", "").substring(0, 16);
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, userId)
+                .set(User::getPhone, tombstone)
+                .set(User::getUsername, "已注销用户")
+                .set(User::getPassword, "")
+                .set(User::getAvatar, "")
+                .set(User::getRealName, "")
+                .set(User::getBirthday, null)
+                .set(User::getGender, 0)
+                .set(User::getMerchantId, null)
+                .set(User::getStatus, CommonConstants.STATUS_DISABLED)
+                .set(User::getTokenVersion, newVersion)
+                .set(User::getDeleted, CommonConstants.DELETED));
+
+        // 4) 会员、券、收藏、足迹从用户视角彻底消失（逻辑删除，历史订单核销等不受影响）
+        memberMapper.delete(new LambdaQueryWrapper<Member>().eq(Member::getUserId, userId));
+        userCouponMapper.delete(new LambdaQueryWrapper<UserCoupon>().eq(UserCoupon::getUserId, userId));
+        favoriteMapper.delete(new LambdaQueryWrapper<Favorite>().eq(Favorite::getUserId, userId));
+        browseHistoryMapper.delete(new LambdaQueryWrapper<BrowseHistory>().eq(BrowseHistory::getUserId, userId));
+
+        // 5) 订单侧匿名化：保留财务记录，但个人联系信息与评价昵称头像抹除
+        Result<Integer> anonymized = orderClient.anonymizeUser(userId);
+        if (anonymized == null || !anonymized.isSuccess()) {
+            throw new BizException(ResultCode.SYSTEM_ERROR,
+                    anonymized == null ? "订单服务暂不可用，请稍后重试" : anonymized.getMessage());
+        }
+
+        log.info("用户注销账号 userId={} orderAnonymizedRows={}", userId, anonymized.getData());
     }
 }

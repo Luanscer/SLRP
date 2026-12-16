@@ -35,7 +35,8 @@ public class TokenService {
                 user.getUsername(),
                 user.getPhone(),
                 user.getRole(),
-                user.getMerchantId()
+                user.getMerchantId(),
+                user.getTokenVersion() == null ? 0 : user.getTokenVersion()
         );
         return LoginVO.builder()
                 .token(token)

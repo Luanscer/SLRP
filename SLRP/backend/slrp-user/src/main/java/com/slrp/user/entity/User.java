@@ -48,5 +48,8 @@ public class User extends BaseEntity {
     /** 0 禁用 1 正常 */
     private Integer status;
 
+    /** 令牌版本号：停用 / 改密 / 注销 / 绑定商家时自增，旧 JWT 即时失效 */
+    private Integer tokenVersion;
+
     private LocalDateTime lastLogin;
 }

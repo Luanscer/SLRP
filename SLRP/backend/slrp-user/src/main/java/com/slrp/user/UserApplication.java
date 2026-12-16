@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 /**
  * 用户服务启动类。
  */
-@SpringBootApplication(scanBasePackages = {"com.slrp.user", "com.slrp.common"})
+@SpringBootApplication(scanBasePackages = {"com.slrp.user", "com.slrp.common", "com.slrp.api.client.fallback"})
 @EnableDiscoveryClient
 @EnableFeignClients(basePackages = "com.slrp.api.client")
 @EnableScheduling

@@ -59,10 +59,24 @@ public class UserController {
         return Result.success();
     }
 
+    @Operation(summary = "注销账号", description = "校验密码后注销账号：旧令牌立即失效，个人数据对用户不再可见")
+    @PostMapping("/cancel")
+    public Result<Void> cancelAccount(@Valid @RequestBody CancelAccountDTO dto) {
+        userService.cancelAccount(UserContext.requireUserId(), dto.getPassword());
+        return Result.success();
+    }
+
     @Operation(summary = "会员信息")
     @GetMapping("/member")
     public Result<Member> member() {
         return Result.success(userService.getMember(UserContext.requireUserId()));
+    }
+
+    @Data
+    public static class CancelAccountDTO {
+
+        @NotBlank(message = "请输入登录密码")
+        private String password;
     }
 
     @Data
