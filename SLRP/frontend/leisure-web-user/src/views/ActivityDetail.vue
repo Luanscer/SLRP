@@ -80,14 +80,7 @@
       <!-- 场次日历（37 格：前天 ~ 今天+34，以两月月历形式直接展示） -->
       <div class="card block" ref="calendarRef">
         <div class="block-head">
-          <div>
-            <h2 class="block-title">选择日期</h2>
-            <span class="muted"
-              >可预约今天起 {{ bookingWindowDays }} 天内的场次；更早的日期可查看不可预约（{{
-                overviewRangeText
-              }}）</span
-            >
-          </div>
+          <h2 class="block-title">日历</h2>
         </div>
 
         <div class="ov-legend">
@@ -262,14 +255,6 @@ const allMonths = computed(() => {
     }
     return { key, year, month, lead, cells }
   })
-})
-
-const overviewRangeText = computed(() => {
-  const list = calendar.value
-  if (!list.length) return ''
-  const a = list[0].date
-  const b = list[list.length - 1].date
-  return `${a.slice(5)} ~ ${b.slice(5)}`
 })
 
 function stripLabel(d) {
