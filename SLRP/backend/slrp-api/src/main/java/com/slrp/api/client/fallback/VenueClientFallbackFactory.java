@@ -2,6 +2,7 @@ package com.slrp.api.client.fallback;
 
 import com.slrp.api.client.VenueClient;
 import com.slrp.api.dto.RefundCalcDTO;
+import com.slrp.api.dto.ReminderActivityDTO;
 import com.slrp.api.dto.SessionDTO;
 import com.slrp.api.dto.StockChangeDTO;
 import com.slrp.common.result.Result;
@@ -76,6 +77,11 @@ public class VenueClientFallbackFactory implements FallbackFactory<VenueClient> 
 
             @Override
             public Result<List<Long>> listVenueIdsByMerchant(Long merchantId) {
+                return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
+            }
+
+            @Override
+            public Result<ReminderActivityDTO> getReminderInfo(Long activityId) {
                 return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
             }
         };

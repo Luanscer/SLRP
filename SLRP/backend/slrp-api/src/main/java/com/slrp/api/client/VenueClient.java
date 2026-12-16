@@ -2,6 +2,7 @@ package com.slrp.api.client;
 
 import com.slrp.api.client.fallback.VenueClientFallbackFactory;
 import com.slrp.api.dto.RefundCalcDTO;
+import com.slrp.api.dto.ReminderActivityDTO;
 import com.slrp.api.dto.SessionDTO;
 import com.slrp.api.dto.StockChangeDTO;
 import com.slrp.common.result.Result;
@@ -100,4 +101,11 @@ public interface VenueClient {
      */
     @GetMapping("/venue/ids-by-merchant")
     Result<List<Long>> listVenueIdsByMerchant(@RequestParam("merchantId") Long merchantId);
+
+    /**
+     * 查询项目的开售提醒摘要（标题、封面、门店名、项目与门店状态）。
+     * <p>用户服务只有用户库，提醒订阅与发送时需要展示项目信息且判断是否仍可售。</p>
+     */
+    @GetMapping("/activity/{id}/reminder-info")
+    Result<ReminderActivityDTO> getReminderInfo(@PathVariable("id") Long activityId);
 }

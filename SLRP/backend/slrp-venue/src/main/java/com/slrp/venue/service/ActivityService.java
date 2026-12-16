@@ -360,4 +360,26 @@ public class ActivityService {
         return Arrays.stream(csv.split(",")).map(String::trim)
                 .filter(s -> !s.isEmpty()).collect(Collectors.toList());
     }
+
+    /**
+     * 开售提醒所需的最小项目摘要（标题、封面、项目状态、门店名与门店状态）。
+     * 用户服务只有用户库，定时发送提醒时需要这份信息判断项目是否仍可售。
+     */
+    public com.slrp.api.dto.ReminderActivityDTO reminderInfo(Long activityId) {
+        Activity act = activityMapper.selectById(activityId);
+        if (act == null) {
+            throw new BizException(ResultCode.ACTIVITY_NOT_FOUND);
+        }
+        com.slrp.api.dto.ReminderActivityDTO dto = new com.slrp.api.dto.ReminderActivityDTO();
+        dto.setActivityId(act.getId());
+        dto.setTitle(act.getTitle());
+        dto.setCoverImage(act.getCoverImage());
+        dto.setStatus(act.getStatus());
+        Venue venue = venueMapper.selectById(act.getVenueId());
+        if (venue != null) {
+            dto.setVenueName(venue.getVenueName());
+            dto.setVenueStatus(venue.getStatus());
+        }
+        return dto;
+    }
 }

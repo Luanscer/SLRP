@@ -30,6 +30,11 @@
 
       <div class="actions">
         <template v-if="store.isLogin">
+          <el-badge :value="unread" :max="99" :hidden="unread === 0" class="bell-badge">
+            <span class="bell" title="消息中心" @click="router.push('/notifications')">
+              <el-icon :size="20"><Bell /></el-icon>
+            </span>
+          </el-badge>
           <el-dropdown trigger="click" @command="onCommand">
             <div class="user-chip">
               <el-avatar :size="28" :src="store.user?.avatar">
@@ -57,15 +62,26 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { Bell } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
+import { notificationApi } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
 const store = useUserStore()
 const keyword = ref(route.query.keyword || '')
+const unread = ref(0)
+
+watch(() => [store.isLogin, route.path], () => {
+  if (!store.isLogin) {
+    unread.value = 0
+    return
+  }
+  notificationApi.unreadCount().then((n) => { unread.value = Number(n) || 0 }).catch(() => {})
+}, { immediate: true })
 
 function doSearch() {
   router.push({ path: '/activities', query: { keyword: keyword.value || undefined } })
@@ -177,6 +193,27 @@ function onCommand(cmd) {
 .user-name {
   max-width: 80px;
   font-size: 14px;
+}
+
+.bell-badge {
+  margin-right: 4px;
+}
+
+.bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--ink-2);
+  transition: background 0.15s;
+}
+
+.bell:hover {
+  background: var(--bg);
+  color: var(--brand);
 }
 
 @media (max-width: 900px) {

@@ -171,6 +171,16 @@
             <div class="empty soon">
               该日期尚未开售<br />
               <span class="soon-open">开售时间：{{ fmtOpenTime(activeDay.openTime) }}</span>
+              <div class="soon-actions">
+                <el-button
+                  :type="reminded.has(activeDay.date) ? 'warning' : 'primary'"
+                  :plain="reminded.has(activeDay.date)"
+                  round
+                  @click="toggleReminder"
+                >
+                  {{ reminded.has(activeDay.date) ? '已设提醒（点击取消）' : '开售提醒' }}
+                </el-button>
+              </div>
             </div>
           </template>
 
@@ -255,7 +265,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Star, Calendar } from '@element-plus/icons-vue'
-import { activityApi, favoriteApi } from '@/api'
+import { activityApi, favoriteApi, reminderApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -266,6 +276,7 @@ const activity = ref(null)
 const loading = ref(false)
 const activeDate = ref('')
 const favorited = ref(false)
+const reminded = ref(new Set())
 const calendarRef = ref(null)
 const datesRef = ref(null)
 const overviewVisible = ref(false)
@@ -390,6 +401,14 @@ async function load() {
       } catch (e) {
         /* 收藏/足迹失败不影响主流程 */
       }
+      try {
+        const ds = await reminderApi.dates(id)
+        reminded.value = new Set(ds || [])
+      } catch (e) {
+        /* 提醒状态读取失败不影响详情展示 */
+      }
+    } else {
+      reminded.value = new Set()
     }
     const rv = await activityApi.reviews(id, { pageNum: 1, pageSize: 5 })
     reviews.value = rv.records || []
@@ -402,6 +421,34 @@ async function load() {
 function selectDay(d) {
   activeDate.value = d.date
   scrollDateIntoView(d.date)
+}
+
+async function toggleReminder() {
+  if (!store.isLogin) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const d = activeDay.value
+  if (!d || d.dayType !== 'COMING_SOON') return
+  const id = route.params.activityId
+  const date = d.date
+  try {
+    if (reminded.value.has(date)) {
+      await reminderApi.cancel(id, date)
+      const next = new Set(reminded.value)
+      next.delete(date)
+      reminded.value = next
+      ElMessage.success('已取消开售提醒')
+    } else {
+      await reminderApi.subscribe(id, date)
+      const next = new Set(reminded.value)
+      next.add(date)
+      reminded.value = next
+      ElMessage.success('已设置开售提醒，开售当天会通过站内消息通知你')
+    }
+  } catch (e) {
+    /* 错误已由请求拦截器提示 */
+  }
 }
 
 function selectFromOverview(c) {
@@ -816,6 +863,10 @@ watch(() => route.params.activityId, load)
 .soon-open {
   color: #fa8c16;
   font-size: 12px;
+}
+
+.soon-actions {
+  margin-top: 12px;
 }
 
 .panel-tip {

@@ -124,3 +124,17 @@ export const favoriteApi = {
   recentBrowse: (limit = 10) => http.get('/user/favorite/browse/recent', { params: { limit } }),
   clearBrowse: () => http.delete('/user/favorite/browse')
 }
+
+export const reminderApi = {
+  subscribe: (activityId, remindDate) => http.post('/user/reminder/subscribe', null, { params: { activityId, remindDate } }),
+  cancel: (activityId, remindDate) => http.delete('/user/reminder/subscribe', { params: { activityId, remindDate } }),
+  dates: (activityId) => http.get('/user/reminder/dates', { params: { activityId } })
+}
+
+export const notificationApi = {
+  unreadCount: () => http.get('/user/notification/unread-count'),
+  page: (params) => http.get('/user/notification/page', { params }),
+  markRead: (id) => http.put(`/user/notification/${id}/read`),
+  markAllRead: () => http.put('/user/notification/read-all')
+}
+

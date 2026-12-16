@@ -128,4 +128,10 @@ public class InnerVenueController {
     public Result<List<Long>> listVenueIdsByMerchant(@RequestParam("merchantId") Long merchantId) {
         return Result.success(venueService.listVenueIdsByMerchant(merchantId));
     }
+
+    @Operation(summary = "查询项目开售提醒摘要", description = "用户服务订阅/发送开售提醒时使用")
+    @GetMapping("/activity/{id}/reminder-info")
+    public Result<com.slrp.api.dto.ReminderActivityDTO> reminderInfo(@PathVariable("id") Long activityId) {
+        return Result.success(activityService.reminderInfo(activityId));
+    }
 }

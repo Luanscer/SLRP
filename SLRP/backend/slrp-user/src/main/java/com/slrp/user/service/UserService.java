@@ -15,6 +15,8 @@ import com.slrp.user.dto.RegisterDTO;
 import com.slrp.user.dto.UpdateProfileDTO;
 import com.slrp.user.entity.BrowseHistory;
 import com.slrp.user.entity.Favorite;
+import com.slrp.user.entity.Notification;
+import com.slrp.user.entity.SaleReminder;
 import com.slrp.user.entity.Member;
 import com.slrp.user.entity.User;
 import com.slrp.user.entity.UserCoupon;
@@ -48,6 +50,8 @@ public class UserService {
     private final UserCouponMapper userCouponMapper;
     private final FavoriteMapper favoriteMapper;
     private final BrowseHistoryMapper browseHistoryMapper;
+    private final com.slrp.user.mapper.NotificationMapper notificationMapper;
+    private final com.slrp.user.mapper.SaleReminderMapper saleReminderMapper;
     private final SmsService smsService;
     private final TokenService tokenService;
     private final TokenVersionService tokenVersionService;
@@ -434,6 +438,8 @@ public class UserService {
         userCouponMapper.delete(new LambdaQueryWrapper<UserCoupon>().eq(UserCoupon::getUserId, userId));
         favoriteMapper.delete(new LambdaQueryWrapper<Favorite>().eq(Favorite::getUserId, userId));
         browseHistoryMapper.delete(new LambdaQueryWrapper<BrowseHistory>().eq(BrowseHistory::getUserId, userId));
+        notificationMapper.delete(new LambdaQueryWrapper<Notification>().eq(Notification::getUserId, userId));
+        saleReminderMapper.delete(new LambdaQueryWrapper<SaleReminder>().eq(SaleReminder::getUserId, userId));
 
         // 5) 订单侧匿名化：保留财务记录，但个人联系信息与评价昵称头像抹除
         Result<Integer> anonymized = orderClient.anonymizeUser(userId);
