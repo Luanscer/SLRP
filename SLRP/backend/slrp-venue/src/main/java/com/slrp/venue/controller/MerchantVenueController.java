@@ -14,6 +14,7 @@ import com.slrp.venue.dto.VenueVO;
 import com.slrp.venue.service.VenueService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,7 +59,7 @@ public class MerchantVenueController {
 
     @Operation(summary = "新增 / 修改门店")
     @PostMapping("/save")
-    public Result<Long> save(@RequestBody VenueSaveDTO dto) {
+    public Result<Long> save(@Valid @RequestBody VenueSaveDTO dto) {
         Long merchantId = currentMerchantId(dto.getMerchantId());
         dto.setMerchantId(merchantId);
         if (dto.getId() != null) {

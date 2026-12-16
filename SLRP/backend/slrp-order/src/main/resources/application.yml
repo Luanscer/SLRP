@@ -37,6 +37,11 @@ spring:
     type: caffeine
     caffeine:
       spec: maximumSize=2000,expireAfterWrite=5s
+  cloud:
+    openfeign:
+      circuitbreaker:
+        # 打开 Feign 熔断降级（配合各 client 上的 fallbackFactory）
+        enabled: true
 
 mybatis-plus:
   configuration:

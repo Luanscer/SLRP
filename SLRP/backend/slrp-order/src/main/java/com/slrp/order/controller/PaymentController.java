@@ -43,19 +43,21 @@ public class PaymentController {
 
     /**
      * 模拟第三方支付成功回调。
-     * <p>真实场景是第三方服务器 POST 过来并带签名，这里开放为公开接口，
-     * 前端点「确认支付」后自己调，用来演示完整的状态流转。</p>
+     * <p>本平台不接真实第三方，回调由前端登录后发起，因此必须校验
+     * 「当前登录用户 == 支付流水所属用户」，否则任何人拿到 paymentNo
+     * 都能把别人的订单标记成已支付（越权）。</p>
      */
     @Operation(summary = "支付成功回调（模拟）")
     @PostMapping("/callback")
     public Result<Void> callback(@RequestBody Map<String, String> body) {
-        paymentService.paySuccess(body.get("paymentNo"), body.get("tradeNo"));
+        paymentService.paySuccess(body.get("paymentNo"), body.get("tradeNo"),
+                UserContext.requireUserId());
         return Result.success();
     }
 
     @Operation(summary = "查询订单支付流水")
     @GetMapping("/{orderId}/detail")
     public Result<Payment> detail(@PathVariable("orderId") Long orderId) {
-        return Result.success(paymentService.findByOrderId(orderId));
+        return Result.success(paymentService.findByOrderId(orderId, UserContext.requireUserId()));
     }
 }

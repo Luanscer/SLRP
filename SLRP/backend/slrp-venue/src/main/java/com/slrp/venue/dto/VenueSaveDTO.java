@@ -1,7 +1,6 @@
 package com.slrp.venue.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -16,7 +15,7 @@ public class VenueSaveDTO implements Serializable {
     /** 修改时必填，新增时为空 */
     private Long id;
 
-    @NotNull(message = "所属商家不能为空")
+    /** 管理员代运营时可指定；普通商家会被登录上下文覆盖，前端无需传，因此不做非空校验 */
     private Long merchantId;
 
     @NotBlank(message = "门店名称不能为空")

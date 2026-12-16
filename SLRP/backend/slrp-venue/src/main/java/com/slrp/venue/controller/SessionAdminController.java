@@ -18,6 +18,7 @@ import com.slrp.venue.service.SessionService;
 import com.slrp.venue.service.VenueService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -59,7 +60,7 @@ public class SessionAdminController {
 
     @Operation(summary = "新增 / 修改场次")
     @PostMapping("/save")
-    public Result<Long> save(@RequestBody SessionSaveDTO dto) {
+    public Result<Long> save(@Valid @RequestBody SessionSaveDTO dto) {
         assertOwned(dto.getActivityId());
         return Result.success(sessionService.save(dto));
     }
@@ -83,7 +84,7 @@ public class SessionAdminController {
 
     @Operation(summary = "新增 / 修改周模板", description = "dayOfWeek 1=周一 ... 7=周日")
     @PostMapping("/template/save")
-    public Result<Long> saveTemplate(@RequestBody SessionTemplateSaveDTO dto) {
+    public Result<Long> saveTemplate(@Valid @RequestBody SessionTemplateSaveDTO dto) {
         assertOwned(dto.getActivityId());
         return Result.success(sessionService.saveTemplate(dto));
     }

@@ -1,5 +1,6 @@
 package com.slrp.api.client;
 
+import com.slrp.api.client.fallback.UserClientFallbackFactory;
 import com.slrp.api.dto.CouponDTO;
 import com.slrp.api.dto.UserDTO;
 import com.slrp.common.result.Result;
@@ -15,7 +16,8 @@ import java.math.BigDecimal;
  * 调用 user-service 的 Feign 客户端。
  * <p>name 必须与 user-service 的 spring.application.name 一致，才能被 LoadBalancer 解析。</p>
  */
-@FeignClient(name = "slrp-user", path = "/inner/user", contextId = "userClient")
+@FeignClient(name = "slrp-user", path = "/inner/user", contextId = "userClient",
+        fallbackFactory = UserClientFallbackFactory.class)
 public interface UserClient {
 
     /**

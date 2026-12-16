@@ -12,7 +12,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * <p>负责下单、支付、超时取消、退款、核销、评价全链路，
  * 通过 Feign 调用 venue-service 扣减场次库存、调用 user-service 核销优惠券。</p>
  */
-@SpringBootApplication(scanBasePackages = {"com.slrp.order", "com.slrp.common"})
+@SpringBootApplication(scanBasePackages = {"com.slrp.order", "com.slrp.common", "com.slrp.api.client.fallback"})
 @EnableDiscoveryClient
 @EnableFeignClients(basePackages = "com.slrp.api.client")
 @EnableScheduling

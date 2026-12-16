@@ -1,5 +1,6 @@
 package com.slrp.api.client;
 
+import com.slrp.api.client.fallback.VenueClientFallbackFactory;
 import com.slrp.api.dto.RefundCalcDTO;
 import com.slrp.api.dto.SessionDTO;
 import com.slrp.api.dto.StockChangeDTO;
@@ -13,7 +14,8 @@ import java.util.List;
 /**
  * 调用 venue-service 的 Feign 客户端。
  */
-@FeignClient(name = "slrp-venue", path = "/inner/venue", contextId = "venueClient")
+@FeignClient(name = "slrp-venue", path = "/inner/venue", contextId = "venueClient",
+        fallbackFactory = VenueClientFallbackFactory.class)
 public interface VenueClient {
 
     /**

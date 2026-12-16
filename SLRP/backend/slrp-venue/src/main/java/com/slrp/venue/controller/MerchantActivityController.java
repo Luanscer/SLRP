@@ -14,6 +14,7 @@ import com.slrp.venue.service.ActivityService;
 import com.slrp.venue.service.VenueService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,7 +56,7 @@ public class MerchantActivityController {
 
     @Operation(summary = "新增 / 修改项目")
     @PostMapping("/save")
-    public Result<Long> save(@RequestBody ActivitySaveDTO dto) {
+    public Result<Long> save(@Valid @RequestBody ActivitySaveDTO dto) {
         assertOwned(dto.getVenueId());
         return Result.success(activityService.save(dto));
     }

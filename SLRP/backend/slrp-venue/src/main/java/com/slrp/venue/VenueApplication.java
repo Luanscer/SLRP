@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * 场馆服务启动类。
  * <p>负责门店、体验项目、场次排期与场次级库存，是「防超卖」的核心落点。</p>
  */
-@SpringBootApplication(scanBasePackages = {"com.slrp.venue", "com.slrp.common"})
+@SpringBootApplication(scanBasePackages = {"com.slrp.venue", "com.slrp.common", "com.slrp.api.client.fallback"})
 @EnableDiscoveryClient
 @EnableFeignClients(basePackages = "com.slrp.api.client")
 @EnableScheduling

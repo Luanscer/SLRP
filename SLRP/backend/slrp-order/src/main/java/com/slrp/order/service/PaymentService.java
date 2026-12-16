@@ -90,11 +90,15 @@ public class PaymentService {
      * 对第三方回调必须返回成功，否则它会一直重试。</p>
      */
     @Transactional(rollbackFor = Exception.class)
-    public void paySuccess(String paymentNo, String tradeNo) {
+    public void paySuccess(String paymentNo, String tradeNo, Long userId) {
         Payment payment = paymentMapper.selectOne(new LambdaQueryWrapper<Payment>()
                 .eq(Payment::getPaymentNo, paymentNo));
         if (payment == null) {
             throw new BizException(ResultCode.NOT_FOUND, "支付流水不存在");
+        }
+        // 归属校验：只有流水所属用户本人能触发支付成功回调，防止越权把他人订单标记为已支付
+        if (!payment.getUserId().equals(userId)) {
+            throw new BizException(ResultCode.ORDER_NOT_OWNER);
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -124,7 +128,11 @@ public class PaymentService {
     /**
      * 查询订单的支付流水（订单详情页展示"支付流水号"）。
      */
-    public Payment findByOrderId(Long orderId) {
+    public Payment findByOrderId(Long orderId, Long userId) {
+        Order order = orderService.requireOrder(orderId);
+        if (!order.getUserId().equals(userId)) {
+            throw new BizException(ResultCode.ORDER_NOT_OWNER);
+        }
         return paymentMapper.selectOne(new LambdaQueryWrapper<Payment>()
                 .eq(Payment::getOrderId, orderId)
                 .orderByDesc(Payment::getId)
