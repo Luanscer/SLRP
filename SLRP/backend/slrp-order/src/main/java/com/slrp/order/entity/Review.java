@@ -46,4 +46,19 @@ public class Review extends BaseEntity {
 
     /** 0 隐藏 1 显示 */
     private Integer status;
+
+    /** 修改次数（最多 3 次） */
+    private Integer editCount;
+
+    /** 最近修改时间 */
+    private LocalDateTime lastEditTime;
+
+    /** 追评内容（每条评价最多追加一次） */
+    private String followUp;
+
+    /** 追评晒图，逗号分隔 */
+    private String followUpImages;
+
+    /** 追评时间 */
+    private LocalDateTime followUpTime;
 }

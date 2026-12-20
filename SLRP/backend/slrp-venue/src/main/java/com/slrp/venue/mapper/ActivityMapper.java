@@ -45,4 +45,15 @@ public interface ActivityMapper extends BaseMapper<Activity> {
             + "rating = ROUND((rating * review_count + #{score}) / (review_count + 1), 2) "
             + "WHERE id = #{activityId} AND deleted = 0")
     int addReview(@Param("activityId") Long activityId, @Param("score") Integer score);
+
+    /**
+     * 评价评分被修改后按差值校准均分。
+     * <p>rating 存的是两位小数的「均值」，评分总和 = rating * review_count。
+     * 新均值 = (rating * review_count + delta) / review_count，再用 GREATEST/LEAST
+     * 夹到 [1, 5] 防止四舍五入误差累积出界；review_count 为 0 时不动。</p>
+     */
+    @Update("UPDATE t_activity SET rating = LEAST(5.00, GREATEST(1.00, "
+            + "ROUND((rating * review_count + #{delta}) / review_count, 2))) "
+            + "WHERE id = #{activityId} AND deleted = 0 AND review_count > 0")
+    int adjustReviewScore(@Param("activityId") Long activityId, @Param("delta") Integer delta);
 }

@@ -10,6 +10,8 @@ import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.common.result.ResultCode;
 import com.slrp.order.dto.ReviewCreateDTO;
+import com.slrp.order.dto.ReviewFollowUpDTO;
+import com.slrp.order.dto.ReviewUpdateDTO;
 import com.slrp.order.dto.ReviewVO;
 import com.slrp.order.entity.Order;
 import com.slrp.order.entity.Review;
@@ -41,6 +43,11 @@ public class ReviewService {
     private final UserClient userClient;
     private final LocalMessageService localMessageService;
     private final OrderNotifyHelper notifyHelper;
+
+    /** 评价发出后多少天内允许修改/追评 */
+    public static final int EDIT_WINDOW_DAYS = 30;
+    /** 一条评价最多修改几次 */
+    public static final int MAX_EDIT_COUNT = 3;
 
     /**
      * 提交评价。
@@ -103,6 +110,123 @@ public class ReviewService {
 
         log.info("评价成功 orderNo={} rating={}", order.getOrderNo(), dto.getRating());
         return toVO(review, order);
+    }
+
+    /**
+     * 修改已发布的评价。
+     *
+     * <p><b>为什么限制 30 天、最多 3 次</b>：评价是商家评分的依据，允许无限次随意改写
+     * 会让刷分有可乘之机；但写错字、补充细节是真实需求，所以给一个有限窗口，
+     * 且每次修改都记录 edit_count、last_edit_time 留痕。</p>
+     *
+     * <p><b>评分变更</b>：rating 改了要向场馆服务校准项目均分。这里走本地消息表
+     * （与创建评价一致），投递失败不影响用户修改，最终一致即可。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public ReviewVO update(Long userId, Long reviewId, ReviewUpdateDTO dto) {
+        Review review = reviewMapper.selectById(reviewId);
+        if (review == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "评价不存在");
+        }
+        if (!review.getUserId().equals(userId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "只能修改自己的评价");
+        }
+        if (review.getStatus() == null || review.getStatus() != 1) {
+            throw new BizException(ResultCode.ORDER_STATUS_ERROR, "评价已被平台隐藏，暂不可修改");
+        }
+        if (!withinEditWindow(review)) {
+            throw new BizException(ResultCode.ORDER_STATUS_ERROR,
+                    "评价发布超过 " + EDIT_WINDOW_DAYS + " 天，不可再修改");
+        }
+        int edited = review.getEditCount() == null ? 0 : review.getEditCount();
+        if (edited >= MAX_EDIT_COUNT) {
+            throw new BizException(ResultCode.ORDER_STATUS_ERROR,
+                    "每条评价最多修改 " + MAX_EDIT_COUNT + " 次，已达上限");
+        }
+
+        int oldRating = review.getRating();
+        Review update = new Review();
+        update.setId(reviewId);
+        update.setRating(dto.getRating());
+        update.setContent(dto.getContent());
+        update.setImages(dto.getImages());
+        update.setAnonymous(Boolean.TRUE.equals(dto.getAnonymous()) ? 1 : 0);
+        update.setEditCount(edited + 1);
+        update.setLastEditTime(java.time.LocalDateTime.now());
+        reviewMapper.updateById(update);
+
+        if (dto.getRating() != oldRating) {
+            localMessageService.enqueue(LocalMessageService.BIZ_REVIEW_UPDATED, review.getOrderNo(),
+                    "{\"activityId\":" + review.getActivityId() + ",\"oldScore\":" + oldRating
+                            + ",\"newScore\":" + dto.getRating() + "}");
+        }
+        log.info("修改评价成功 reviewId={} 第{}次修改 评分 {} -> {}", reviewId, edited + 1, oldRating, dto.getRating());
+        return toVO(reviewMapper.selectById(reviewId));
+    }
+
+    /**
+     * 追加评价（追评）。每条评价只能追评一次，且同样受发布后 30 天窗口限制。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public ReviewVO followUp(Long userId, Long reviewId, ReviewFollowUpDTO dto) {
+        Review review = reviewMapper.selectById(reviewId);
+        if (review == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "评价不存在");
+        }
+        if (!review.getUserId().equals(userId)) {
+            throw new BizException(ResultCode.FORBIDDEN, "只能追评自己的评价");
+        }
+        if (review.getStatus() == null || review.getStatus() != 1) {
+            throw new BizException(ResultCode.ORDER_STATUS_ERROR, "评价已被平台隐藏，暂不可追评");
+        }
+        if (review.getFollowUp() != null && !review.getFollowUp().isBlank()) {
+            throw new BizException(ResultCode.ORDER_STATUS_ERROR, "该评价已追评，不能重复追评");
+        }
+        if (!withinEditWindow(review)) {
+            throw new BizException(ResultCode.ORDER_STATUS_ERROR,
+                    "评价发布超过 " + EDIT_WINDOW_DAYS + " 天，不可再追评");
+        }
+        if (dto.getContent() == null || dto.getContent().isBlank()) {
+            throw new BizException(ResultCode.PARAM_ERROR, "追评内容不能为空");
+        }
+
+        Review update = new Review();
+        update.setId(reviewId);
+        update.setFollowUp(dto.getContent().trim());
+        update.setFollowUpImages(dto.getImages());
+        update.setFollowUpTime(java.time.LocalDateTime.now());
+        reviewMapper.updateById(update);
+        log.info("追评成功 reviewId={}", reviewId);
+        return toVO(reviewMapper.selectById(reviewId));
+    }
+
+    /** 评价是否仍在可修改/可追评期限内（按创建时间 + 30 天） */
+    private boolean withinEditWindow(Review review) {
+        if (review.getCreateTime() == null) {
+            return true;
+        }
+        return review.getCreateTime().plusDays(EDIT_WINDOW_DAYS).isAfter(java.time.LocalDateTime.now());
+    }
+
+    private boolean canEdit(Review review) {
+        if (review == null || review.getStatus() == null || review.getStatus() != 1) {
+            return false;
+        }
+        if (!withinEditWindow(review)) {
+            return false;
+        }
+        int edited = review.getEditCount() == null ? 0 : review.getEditCount();
+        return edited < MAX_EDIT_COUNT;
+    }
+
+    private boolean canFollowUp(Review review) {
+        if (review == null || review.getStatus() == null || review.getStatus() != 1) {
+            return false;
+        }
+        if (review.getFollowUp() != null && !review.getFollowUp().isBlank()) {
+            return false;
+        }
+        return withinEditWindow(review);
     }
 
     /**
@@ -320,6 +444,13 @@ public class ReviewService {
         vo.setReply(review.getReply());
         vo.setReplyTime(review.getReplyTime());
         vo.setStatus(review.getStatus());
+        vo.setEditCount(review.getEditCount() == null ? 0 : review.getEditCount());
+        vo.setLastEditTime(review.getLastEditTime());
+        vo.setEditable(canEdit(review));
+        vo.setCanFollowUp(canFollowUp(review));
+        vo.setFollowUp(review.getFollowUp());
+        vo.setFollowUpImages(review.getFollowUpImages());
+        vo.setFollowUpTime(review.getFollowUpTime());
         vo.setCreateTime(review.getCreateTime());
         if (order != null) {
             vo.setActivityTitle(order.getActivityTitle());

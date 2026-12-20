@@ -4,6 +4,8 @@ import com.slrp.common.context.UserContext;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.order.dto.ReviewCreateDTO;
+import com.slrp.order.dto.ReviewFollowUpDTO;
+import com.slrp.order.dto.ReviewUpdateDTO;
 import com.slrp.order.dto.ReviewVO;
 import com.slrp.order.service.ReviewService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -53,6 +56,20 @@ public class ReviewController {
             @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
         return Result.success(reviewService.pageByVenue(venueId, pageNum, pageSize));
+    }
+
+    @Operation(summary = "修改评价", description = "仅本人可修改，发布后 30 天内、最多修改 3 次")
+    @PutMapping("/{reviewId}")
+    public Result<ReviewVO> update(@PathVariable("reviewId") Long reviewId,
+                                   @Valid @RequestBody ReviewUpdateDTO dto) {
+        return Result.success(reviewService.update(UserContext.requireUserId(), reviewId, dto));
+    }
+
+    @Operation(summary = "追加评价（追评）", description = "仅本人可追评，每条评价只能追评一次，发布后 30 天内")
+    @PostMapping("/{reviewId}/follow-up")
+    public Result<ReviewVO> followUp(@PathVariable("reviewId") Long reviewId,
+                                     @Valid @RequestBody ReviewFollowUpDTO dto) {
+        return Result.success(reviewService.followUp(UserContext.requireUserId(), reviewId, dto));
     }
 
     @Operation(summary = "我的评价列表")

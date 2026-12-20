@@ -47,6 +47,27 @@ public class ReviewVO implements Serializable {
 
     private Integer status;
 
+    /** 已修改次数 */
+    private Integer editCount;
+
+    /** 最近修改时间 */
+    private LocalDateTime lastEditTime;
+
+    /** 是否还在可修改/可追评期限内 */
+    private Boolean editable;
+
+    /** 是否还能追评（未追评且仍在期限内） */
+    private Boolean canFollowUp;
+
+    /** 追评内容 */
+    private String followUp;
+
+    /** 追评晒图，逗号分隔 */
+    private String followUpImages;
+
+    /** 追评时间 */
+    private LocalDateTime followUpTime;
+
     private LocalDateTime createTime;
 
     /** 评价对应的场次时间，列表页展示「2026-12-11 参加」 */

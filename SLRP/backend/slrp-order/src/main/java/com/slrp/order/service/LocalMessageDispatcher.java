@@ -142,6 +142,16 @@ public class LocalMessageDispatcher {
                 int score = intOf(payload.get("score"), 5);
                 check(venueClient.addReview(activityId, score), "累加项目评分");
             }
+            case LocalMessageService.BIZ_REVIEW_UPDATED -> {
+                // 修改评分：通知场馆侧按「新分 - 旧分」校准项目均分（评价数不变）
+                Long activityId = longOf(payload.get("activityId"));
+                int oldScore = intOf(payload.get("oldScore"), 5);
+                int newScore = intOf(payload.get("newScore"), 5);
+                int delta = newScore - oldScore;
+                if (delta != 0) {
+                    check(venueClient.adjustReviewScore(activityId, delta), "校准项目评分");
+                }
+            }
             default -> log.warn("未知的本地消息类型，直接标记成功避免堆积 type={}", message.getBizType());
         }
     }

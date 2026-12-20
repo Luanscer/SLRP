@@ -76,6 +76,11 @@ public class VenueClientFallbackFactory implements FallbackFactory<VenueClient> 
             }
 
             @Override
+            public Result<Boolean> adjustReviewScore(Long activityId, Integer delta) {
+                return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
+            }
+
+            @Override
             public Result<List<Long>> listVenueIdsByMerchant(Long merchantId) {
                 return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
             }

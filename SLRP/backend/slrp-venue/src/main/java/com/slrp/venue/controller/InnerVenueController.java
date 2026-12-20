@@ -116,6 +116,14 @@ public class InnerVenueController {
         return Result.success(Boolean.TRUE);
     }
 
+    @Operation(summary = "评价评分修改后校准", description = "按新旧评分差值校准项目均分，评价数不变")
+    @PostMapping("/stat/review/adjust")
+    public Result<Boolean> adjustReviewScore(@RequestParam("activityId") Long activityId,
+                                             @RequestParam("delta") Integer delta) {
+        activityService.adjustReviewScore(activityId, delta);
+        return Result.success(Boolean.TRUE);
+    }
+
     @Operation(summary = "获取退改说明文案")
     @GetMapping("/refund/describe")
     public Result<String> refundRuleText(@RequestParam("activityId") Long activityId,

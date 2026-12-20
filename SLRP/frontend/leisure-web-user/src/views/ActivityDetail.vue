@@ -208,6 +208,17 @@
                 <span class="muted r-time">{{ (r.createTime || '').replace('T', ' ').slice(0, 16) }}</span>
               </div>
               <p class="r-content">{{ r.content }}</p>
+              <div v-if="r.images" class="r-rimages">
+                <el-image v-for="(img, i) in String(r.images).split(',').filter(Boolean)" :key="i"
+                          :src="img.trim()" :preview-src-list="String(r.images).split(',').filter(Boolean).map(s => s.trim())"
+                          :initial-index="i" fit="cover" class="r-rimg" preview-teleported />
+              </div>
+              <div v-if="r.followUp" class="r-follow">
+                <span class="r-follow-label">追加评价</span>
+                <span v-if="r.followUpTime" class="muted r-time">{{ (r.followUpTime || '').replace('T', ' ').slice(0, 16) }}</span>
+                <p class="r-content">{{ r.followUp }}</p>
+              </div>
+              <span v-if="r.editCount > 0" class="muted r-edited">已修改 {{ r.editCount }} 次</span>
               <div v-if="r.reply" class="r-reply">商家回复：{{ r.reply }}</div>
             </div>
           </div>
@@ -1071,6 +1082,40 @@ watch(() => route.params.activityId, load)
   background: var(--bg);
   padding: 8px 12px;
   border-radius: 6px;
+}
+
+.r-rimages {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.r-rimg {
+  width: 70px;
+  height: 70px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.r-follow {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+
+.r-follow-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand);
+  margin-right: 8px;
+}
+
+.r-edited {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12px;
 }
 
 @media (max-width: 1000px) {

@@ -106,6 +106,8 @@ export const orderApi = {
   applyRefund: (orderId, data) => http.post(`/order/refund/${orderId}/apply`, data),
   refundPage: (params) => http.get('/order/refund/page', { params }),
   createReview: (data) => http.post('/order/review', data),
+  updateReview: (reviewId, data) => http.put(`/order/review/${reviewId}`, data),
+  followUpReview: (reviewId, data) => http.post(`/order/review/${reviewId}/follow-up`, data),
   myReviews: (params) => http.get('/order/review/mine', { params })
 }
 

@@ -247,6 +247,18 @@ public class ActivityService {
     }
 
     /**
+     * 评价评分被修改后校准：rating = (rating * review_count + delta) / review_count，
+     * 结果夹在 1~5 之间避免脏数据；评价数不变。评论数 0 时直接忽略。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void adjustReviewScore(Long activityId, Integer delta) {
+        if (activityId == null || delta == null || delta == 0) {
+            return;
+        }
+        activityMapper.adjustReviewScore(activityId, delta);
+    }
+
+    /**
      * 核销后回调：累加销量。
      */
     @Transactional(rollbackFor = Exception.class)

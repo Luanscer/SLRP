@@ -95,6 +95,15 @@ public interface VenueClient {
                               @RequestParam("score") Integer score);
 
     /**
+     * 评价评分被修改后，按「新分 - 旧分」的差值校准项目均分（评价数不变）。
+     *
+     * @param delta 评分差值，可正可负
+     */
+    @PostMapping("/stat/review/adjust")
+    Result<Boolean> adjustReviewScore(@RequestParam("activityId") Long activityId,
+                                      @RequestParam("delta") Integer delta);
+
+    /**
      * 查询某商家名下的门店 ID 列表。
      * <p>order-service 没有门店表，商家看订单时必须先知道"我有哪些门店"，
      * 只能问场馆服务要。返回 ID 列表而不是完整门店对象，减少跨服务传输量。</p>
