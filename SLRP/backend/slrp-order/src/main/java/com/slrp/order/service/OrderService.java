@@ -66,6 +66,7 @@ public class OrderService {
     private final UserClient userClient;
     private final LocalMessageService localMessageService;
     private final OrderProperties properties;
+    private final OrderNotifyHelper notifyHelper;
 
     /* ==================== 下单前试算 ==================== */
 
@@ -366,6 +367,12 @@ public class OrderService {
                     payloadOf(order, "userCouponId", String.valueOf(order.getCouponId())));
         }
         log.info("订单已取消 orderNo={} reason={}", order.getOrderNo(), reason);
+        // 站内消息：订单取消（与是否退回优惠券无关，无条件发送）
+        notifyHelper.notifyAfterCommit(order.getUserId(), "订单已取消",
+                "订单 " + order.getOrderNo() + " 已取消，项目「" + order.getActivityTitle()
+                        + "」，原因：" + (reason == null || reason.isBlank() ? "用户主动取消" : reason) + "。"
+                        + "如为待支付订单，名额已释放，无需处理。",
+                "/order/" + order.getId(), order.getId());
     }
 
     /**
@@ -394,6 +401,11 @@ public class OrderService {
                 }
                 count++;
                 log.info("超时取消订单 orderNo={}", order.getOrderNo());
+                // 站内消息：超时取消
+                notifyHelper.notifyAfterCommit(order.getUserId(), "订单已超时取消",
+                        "订单 " + order.getOrderNo() + " 超过支付时限未支付，已自动取消，名额已释放。"
+                                + "如需预约请重新下单。",
+                        "/order/" + order.getId(), order.getId());
             }
         }
         return count;

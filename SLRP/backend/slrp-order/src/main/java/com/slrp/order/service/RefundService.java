@@ -46,6 +46,7 @@ public class RefundService {
     private final OrderService orderService;
     private final VenueClient venueClient;
     private final LocalMessageService localMessageService;
+    private final OrderNotifyHelper notifyHelper;
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -145,6 +146,14 @@ public class RefundService {
             log.info("退款通过 refundNo={} orderNo={} refundAmount={} fee={}",
                     refund.getRefundNo(), order.getOrderNo(),
                     refund.getRefundAmount(), refund.getFeeAmount());
+            // 站内消息：退款到账
+            notifyHelper.notifyAfterCommit(order.getUserId(), "退款成功",
+                    "订单 " + order.getOrderNo() + " 的退款申请已审核通过，"
+                            + "退款金额 ¥" + refund.getRefundAmount()
+                            + (refund.getFeeAmount() != null && refund.getFeeAmount().signum() > 0
+                            ? "（已扣除手续费 ¥" + refund.getFeeAmount() + "）" : "")
+                            + "，将按原支付渠道退回。",
+                    "/order/" + order.getId(), order.getId());
         } else {
             int affected = refundMapper.reject(refundId, auditUserId, remark, now);
             if (affected == 0) {
@@ -154,6 +163,12 @@ public class RefundService {
             orderMapper.markRefundRejected(order.getId());
             log.info("退款驳回 refundNo={} orderNo={} remark={}",
                     refund.getRefundNo(), order.getOrderNo(), remark);
+            // 站内消息：退款被驳回
+            notifyHelper.notifyAfterCommit(order.getUserId(), "退款申请被驳回",
+                    "订单 " + order.getOrderNo() + " 的退款申请未通过"
+                            + (remark == null || remark.isBlank() ? "。" : "，原因：" + remark + "。")
+                            + "订单已恢复为待使用，可按时到店体验。",
+                    "/order/" + order.getId(), order.getId());
         }
 
         Refund latest = refundMapper.selectById(refundId);

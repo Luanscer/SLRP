@@ -115,6 +115,51 @@ public class MerchantService {
         if (auditStatus == 1) {
             bindApplicantRole(merchant.getApplicantUserId(), merchantId);
         }
+        // 站内消息：入驻审核结果通知申请人（等事务提交后发，失败只告警）
+        notifyApplicant(merchant, auditStatus, remark);
+    }
+
+    /**
+     * 审核结果站内消息。通知是旁路：失败只记日志，不影响审核结果。
+     */
+    private void notifyApplicant(Merchant merchant, Integer auditStatus, String remark) {
+        Long userId = merchant.getApplicantUserId();
+        if (userId == null) {
+            return;
+        }
+        boolean approved = auditStatus == 1;
+        String title = approved ? "商家入驻审核通过" : "商家入驻审核未通过";
+        String content = approved
+                ? "你申请的商家「" + merchant.getMerchantName() + "」已通过入驻审核，"
+                        + "现在可以创建门店并发布体验项目了。"
+                : "你申请的商家「" + merchant.getMerchantName() + "」未通过入驻审核"
+                        + (remark == null || remark.isBlank() ? "。" : "，原因：" + remark + "。")
+                        + "请修改资料后重新提交。";
+        String link = approved ? "/merchant/dashboard" : "/mine";
+        Runnable task = () -> {
+            try {
+                Result<Boolean> result = userClient.sendNotification(
+                        userId, "SYSTEM", title, content, link, merchant.getId());
+                if (result == null || !result.isSuccess()) {
+                    log.warn("入驻审核站内消息发送失败 userId={} merchantId={} msg={}",
+                            userId, merchant.getId(),
+                            result == null ? "用户服务无响应" : result.getMessage());
+                }
+            } catch (Exception e) {
+                log.warn("入驻审核站内消息发送异常 userId={} merchantId={}", userId, merchant.getId(), e);
+            }
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            task.run();
+                        }
+                    });
+        } else {
+            task.run();
+        }
     }
 
     /**

@@ -34,6 +34,7 @@ public class PaymentService {
     private final PaymentMapper paymentMapper;
     private final OrderService orderService;
     private final LocalMessageService localMessageService;
+    private final OrderNotifyHelper notifyHelper;
 
     /**
      * 发起支付：创建一条待支付流水并返回支付单号。
@@ -121,6 +122,13 @@ public class PaymentService {
         // 支付后的副作用（加成长值、累加销量）走本地消息表异步补偿
         localMessageService.enqueue(LocalMessageService.BIZ_ORDER_PAID, order.getOrderNo(),
                 buildPaidPayload(order));
+        // 站内消息：支付成功。等事务提交后再发，避免回滚时误报
+        notifyHelper.notifyAfterCommit(order.getUserId(), "订单支付成功",
+                "订单 " + order.getOrderNo() + " 购买「" + order.getActivityTitle() + "」已支付成功，"
+                        + "场次 " + order.getSessionDate() + " " + order.getStartTime() + "-" + order.getEndTime()
+                        + "，人数 " + order.getPeopleCount() + " 人，实付 ¥" + amountOf(order.getPayAmount())
+                        + "。请按时到店体验。",
+                "/order/" + order.getId(), order.getId());
         log.info("支付成功 orderNo={} paymentNo={} payAmount={}",
                 order.getOrderNo(), paymentNo, order.getPayAmount());
     }

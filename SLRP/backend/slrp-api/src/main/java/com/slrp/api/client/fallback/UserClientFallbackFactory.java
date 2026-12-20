@@ -55,6 +55,12 @@ public class UserClientFallbackFactory implements FallbackFactory<UserClient> {
             public Result<Boolean> bindMerchant(Long userId, Long merchantId) {
                 return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
             }
+
+            @Override
+            public Result<Boolean> sendNotification(Long userId, String type, String title,
+                                                    String content, String link, Long bizId) {
+                return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
+            }
         };
     }
 }

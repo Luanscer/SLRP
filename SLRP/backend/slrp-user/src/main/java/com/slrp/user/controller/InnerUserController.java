@@ -4,6 +4,7 @@ import com.slrp.api.dto.CouponDTO;
 import com.slrp.api.dto.UserDTO;
 import com.slrp.common.result.Result;
 import com.slrp.user.service.CouponService;
+import com.slrp.user.service.NotificationService;
 import com.slrp.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +32,7 @@ public class InnerUserController {
 
     private final UserService userService;
     private final CouponService couponService;
+    private final NotificationService notificationService;
 
     @Operation(summary = "按 ID 查询用户")
     @GetMapping("/{id}")
@@ -81,5 +83,17 @@ public class InnerUserController {
     public Result<Boolean> bindMerchant(@RequestParam("userId") Long userId,
                                         @RequestParam("merchantId") Long merchantId) {
         return Result.success(userService.bindMerchant(userId, merchantId));
+    }
+
+    @Operation(summary = "发送站内消息（其他微服务状态变更时调用）")
+    @PostMapping("/notification/send")
+    public Result<Boolean> sendNotification(@RequestParam("userId") Long userId,
+                                            @RequestParam("type") String type,
+                                            @RequestParam("title") String title,
+                                            @RequestParam("content") String content,
+                                            @RequestParam(value = "link", required = false) String link,
+                                            @RequestParam(value = "bizId", required = false) Long bizId) {
+        notificationService.send(userId, type, title, content, link, bizId);
+        return Result.success(Boolean.TRUE);
     }
 }

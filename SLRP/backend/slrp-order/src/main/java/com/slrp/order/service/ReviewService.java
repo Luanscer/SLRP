@@ -40,6 +40,7 @@ public class ReviewService {
     private final OrderService orderService;
     private final UserClient userClient;
     private final LocalMessageService localMessageService;
+    private final OrderNotifyHelper notifyHelper;
 
     /**
      * 提交评价。
@@ -139,7 +140,24 @@ public class ReviewService {
         review.setReply(reply.trim());
         review.setReplyTime(update.getReplyTime());
         log.info("商家回复评价成功 reviewId={} venueId={}", reviewId, review.getVenueId());
+        // 站内消息：商家回复了你的评价
+        notifyHelper.notifyAfterCommit(review.getUserId(), "商家回复了你的评价",
+                "你评价的项目「" + activityTitleOf(review) + "」收到商家回复：" + reply.trim(),
+                "/order/" + review.getOrderId(), review.getOrderId());
         return toVO(review);
+    }
+
+    /** 评价所属项目名（取订单快照，避免跨服务查询）。 */
+    private String activityTitleOf(Review review) {
+        try {
+            Order order = orderMapper.selectById(review.getOrderId());
+            if (order != null && order.getActivityTitle() != null) {
+                return order.getActivityTitle();
+            }
+        } catch (Exception e) {
+            log.warn("查询评价所属项目失败 reviewId={}", review.getId(), e);
+        }
+        return "体验项目";
     }
 
     /**

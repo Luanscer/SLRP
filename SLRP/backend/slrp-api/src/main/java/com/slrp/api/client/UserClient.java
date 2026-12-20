@@ -70,4 +70,22 @@ public interface UserClient {
     @PostMapping("/bind-merchant")
     Result<Boolean> bindMerchant(@RequestParam("userId") Long userId,
                                  @RequestParam("merchantId") Long merchantId);
+
+    /**
+     * 发送站内消息（其他微服务用户在订单/退款/核销/评价/入驻等状态变化时调用）。
+     *
+     * @param userId  接收用户
+     * @param type    消息类型：SYSTEM 系统通知 / SALE 开售提醒
+     * @param title   标题，最长 100 字
+     * @param content 正文，最长 500 字
+     * @param link    前端路由链接，可为空
+     * @param bizId   业务单据 ID，可为空
+     */
+    @PostMapping("/notification/send")
+    Result<Boolean> sendNotification(@RequestParam("userId") Long userId,
+                                     @RequestParam("type") String type,
+                                     @RequestParam("title") String title,
+                                     @RequestParam("content") String content,
+                                     @RequestParam(value = "link", required = false) String link,
+                                     @RequestParam(value = "bizId", required = false) Long bizId);
 }

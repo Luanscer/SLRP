@@ -36,6 +36,7 @@ public class VerifyService {
     private final VerifyRecordMapper verifyRecordMapper;
     private final OrderService orderService;
     private final LocalMessageService localMessageService;
+    private final OrderNotifyHelper notifyHelper;
 
     /**
      * 凭核销码核销。
@@ -96,6 +97,13 @@ public class VerifyService {
                 "{\"orderNo\":\"" + order.getOrderNo() + "\""
                         + ",\"sessionId\":" + order.getSessionId()
                         + ",\"peopleCount\":" + order.getPeopleCount() + "}");
+
+        // 站内消息：核销成功
+        notifyHelper.notifyAfterCommit(order.getUserId(), "订单核销成功",
+                "订单 " + order.getOrderNo() + " 已核销，项目「" + order.getActivityTitle()
+                        + "」，人数 " + order.getPeopleCount() + " 人，核销时间 " + now.toLocalDate()
+                        + "。欢迎评价本次体验。",
+                "/order/" + order.getId(), order.getId());
 
         log.info("核销成功 orderNo={} venueId={} operatorId={} people={}",
                 order.getOrderNo(), order.getVenueId(), operatorId, order.getPeopleCount());
