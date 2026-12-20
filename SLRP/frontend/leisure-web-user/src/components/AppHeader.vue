@@ -46,6 +46,7 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="orders">我的订单</el-dropdown-item>
+                <el-dropdown-item command="reviews">我的评价</el-dropdown-item>
                 <el-dropdown-item command="mine">个人中心</el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>

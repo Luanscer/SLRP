@@ -10,6 +10,7 @@ const routes = [
   { path: '/booking/:sessionId', name: 'booking', component: () => import('@/views/Booking.vue'), meta: { title: '确认订单', auth: true } },
   { path: '/orders', name: 'orders', component: () => import('@/views/OrderList.vue'), meta: { title: '我的订单', auth: true } },
   { path: '/order/:orderId', name: 'orderDetail', component: () => import('@/views/OrderDetail.vue'), meta: { title: '订单详情', auth: true } },
+  { path: '/reviews', name: 'reviews', component: () => import('@/views/ReviewMine.vue'), meta: { title: '我的评价', auth: true } },
   { path: '/mine', name: 'mine', component: () => import('@/views/Mine.vue'), meta: { title: '个人中心', auth: true } },
   { path: '/notifications', name: 'notifications', component: () => import('@/views/Notifications.vue'), meta: { title: '消息中心', auth: true } },
   { path: '/login', name: 'login', component: () => import('@/views/Login.vue'), meta: { title: '登录' } },

@@ -18,6 +18,7 @@
         <div class="p-actions">
           <el-button @click="editVisible = true">编辑资料</el-button>
           <el-button @click="pwdVisible = true">修改密码</el-button>
+          <el-button @click="$router.push('/reviews')">我的评价</el-button>
           <el-button type="danger" plain @click="cancelVisible = true">注销账号</el-button>
         </div>
       </div>
