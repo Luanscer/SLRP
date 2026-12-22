@@ -124,9 +124,12 @@ public class ReminderService {
      * 找出「今天正好成为可订窗口第一天」的订阅：remindDate - (窗口-1) == today。
      * 对每条生成一条站内消息并置 notified=1。
      *
+     * <p>逐条独立提交，不做整批事务：某一条发送失败不会回滚其他条目的已发送状态；
+     * 场馆服务暂时不可用时保留 notified=0，下一分钟重试；项目已下架/门店已下线
+     * 才把 notified 置 1（以后不再打扰用户）。</p>
+     *
      * @return 本次处理条数
      */
-    @Transactional(rollbackFor = Exception.class)
     public int dispatchDue() {
         LocalDate today = LocalDate.now();
         LocalDate targetRemindDate = today.plusDays(CommonConstants.BOOKING_WINDOW_DAYS - 1L);
@@ -136,29 +139,77 @@ public class ReminderService {
                 .eq(SaleReminder::getNotified, 0));
         int sent = 0;
         for (SaleReminder r : due) {
-            // 条件更新抢占，避免多实例/重入重复发送
-            int rows = saleReminderMapper.update(null, new LambdaUpdateWrapper<SaleReminder>()
+            try {
+                sent += dispatchOne(r);
+            } catch (Exception e) {
+                // 单条失败不影响其他订阅
+                log.warn("开售提醒发送失败 id={} userId={} activityId={}",
+                        r.getId(), r.getUserId(), r.getActivityId(), e);
+            }
+        }
+        return sent;
+    }
+
+    private int dispatchOne(SaleReminder r) {
+        // 先查项目信息：场馆服务暂时不可用时不动 notified，下一分钟重试
+        Result<ReminderActivityDTO> res = venueClient.getReminderInfo(r.getActivityId());
+        if (res == null || !res.isSuccess() || res.getData() == null) {
+            log.warn("开售提醒跳过（场馆服务暂不可用）id={} activityId={} msg={}",
+                    r.getId(), r.getActivityId(), res == null ? "无响应" : res.getMessage());
+            return 0;
+        }
+        ReminderActivityDTO a = res.getData();
+        if (a.getStatus() == null || a.getStatus() != 1
+                || a.getVenueStatus() == null || a.getVenueStatus() != 1) {
+            // 项目已下架/门店已下线：永久置已处理，不打扰用户
+            saleReminderMapper.update(null, new LambdaUpdateWrapper<SaleReminder>()
                     .eq(SaleReminder::getId, r.getId())
                     .eq(SaleReminder::getNotified, 0)
                     .set(SaleReminder::getNotified, 1)
                     .set(SaleReminder::getNotifyTime, LocalDateTime.now()));
-            if (rows == 0) {
-                continue;
-            }
-            Result<ReminderActivityDTO> res = venueClient.getReminderInfo(r.getActivityId());
-            ReminderActivityDTO a = res != null && res.isSuccess() ? res.getData() : null;
-            if (a == null || a.getStatus() == null || a.getStatus() != 1
-                    || a.getVenueStatus() == null || a.getVenueStatus() != 1) {
-                // 项目已下架/门店已下线：不打扰用户
-                continue;
-            }
+            return 0;
+        }
+        // 条件更新抢占，避免多实例/重入重复发送
+        int rows = saleReminderMapper.update(null, new LambdaUpdateWrapper<SaleReminder>()
+                .eq(SaleReminder::getId, r.getId())
+                .eq(SaleReminder::getNotified, 0)
+                .set(SaleReminder::getNotified, 1)
+                .set(SaleReminder::getNotifyTime, LocalDateTime.now()));
+        if (rows == 0) {
+            return 0;
+        }
+        try {
+            String name = brief(a.getTitle(), 70);
             String dateText = r.getRemindDate().getMonthValue() + "月" + r.getRemindDate().getDayOfMonth() + "日";
-            String title = "「" + a.getTitle() + "」" + dateText + "场次已开售";
-            String content = "您订阅的「" + a.getTitle() + "」" + dateText + "场次现已开放预约，可前往项目详情选择场次下单。";
+            String title = "「" + name + "」" + dateText + "场次已开售";
+            String content = "您订阅的「" + brief(a.getTitle(), 60) + "」" + dateText
+                    + "场次现已开放预约，可前往项目详情选择场次下单。";
             notificationService.send(r.getUserId(), NotificationService.TYPE_SALE, title, content,
                     "/activity/" + r.getActivityId(), r.getActivityId());
-            sent++;
+            return 1;
+        } catch (Exception e) {
+            // 发送失败：退回未通知状态，下一分钟重试
+            saleReminderMapper.update(null, new LambdaUpdateWrapper<SaleReminder>()
+                    .eq(SaleReminder::getId, r.getId())
+                    .eq(SaleReminder::getNotified, 1)
+                    .set(SaleReminder::getNotified, 0)
+                    .set(SaleReminder::getNotifyTime, null));
+            throw e;
         }
-        return sent;
+    }
+
+    /** 项目名过长时截短，保证标题/正文里的日期与结论不被列长截断掉。 */
+    private static String brief(String s, int max) {
+        if (s == null) {
+            return "";
+        }
+        if (s.length() <= max) {
+            return s;
+        }
+        int end = max - 1;
+        if (end > 0 && Character.isHighSurrogate(s.charAt(end - 1))) {
+            end--;
+        }
+        return s.substring(0, end) + "…";
     }
 }

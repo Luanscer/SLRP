@@ -30,19 +30,43 @@ public class NotificationService {
     public static final String TYPE_SYSTEM = "SYSTEM";
     public static final String TYPE_SALE = "SALE";
 
+    /** 与 t_notification 列长一致：title VARCHAR(100)、content VARCHAR(500)、link VARCHAR(255)。 */
+    private static final int MAX_TITLE = 100;
+    private static final int MAX_CONTENT = 500;
+    private static final int MAX_LINK = 255;
+
     private final NotificationMapper notificationMapper;
 
-    /** 发送一条站内消息（调用方决定措辞）。 */
+    /**
+     * 发送一条站内消息（调用方决定措辞）。
+     * <p>标题/正文/链接超长时按列长安全截断（保留省略号），避免 MySQL 报
+     * Data truncation 导致整条消息发送失败。</p>
+     */
     public void send(Long userId, String type, String title, String content, String link, Long bizId) {
         Notification n = new Notification();
         n.setUserId(userId);
         n.setType(type == null ? TYPE_SYSTEM : type);
-        n.setTitle(title);
-        n.setContent(content == null ? "" : content);
-        n.setLink(link == null ? "" : link);
+        n.setTitle(truncate(title, MAX_TITLE));
+        n.setContent(truncate(content, MAX_CONTENT));
+        n.setLink(truncate(link, MAX_LINK));
         n.setBizId(bizId);
         n.setReadFlag(0);
         notificationMapper.insert(n);
+    }
+
+    /** 按字符数截断，超长时以「…」结尾；不拆开代理对（emoji）。 */
+    private static String truncate(String s, int max) {
+        if (s == null) {
+            return "";
+        }
+        if (s.length() <= max) {
+            return s;
+        }
+        int end = max - 1;
+        if (end > 0 && Character.isHighSurrogate(s.charAt(end - 1))) {
+            end--;
+        }
+        return s.substring(0, end) + "…";
     }
 
     public long unreadCount(Long userId) {
