@@ -128,6 +128,12 @@ const routes = [
         component: () => import('@/views/admin/CategoryManage.vue'),
         meta: { title: '品类字典', role: 'ADMIN', group: '平台运营' }
       },
+      {
+        path: 'admin/coupons',
+        name: 'admin-coupons',
+        component: () => import('@/views/admin/CouponManage.vue'),
+        meta: { title: '优惠券管理', role: 'ADMIN', group: '平台运营' }
+      },
 
       /* ---------- 角色门户（决定登录后去哪） ---------- */
       {

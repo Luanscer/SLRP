@@ -142,4 +142,10 @@ public class InnerVenueController {
     public Result<com.slrp.api.dto.ReminderActivityDTO> reminderInfo(@PathVariable("id") Long activityId) {
         return Result.success(activityService.reminderInfo(activityId));
     }
+
+    @Operation(summary = "批量查询门店名称", description = "用户服务展示优惠券限定门店时使用，返回 id -> venueName")
+    @PostMapping("/venue/names")
+    public Result<java.util.Map<Long, String>> venueNames(@RequestBody List<Long> ids) {
+        return Result.success(venueService.namesByIds(ids));
+    }
 }

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.slrp.user.entity.UserCoupon;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
@@ -32,6 +33,18 @@ public interface UserCouponMapper extends BaseMapper<UserCoupon> {
     @Update("UPDATE t_user_coupon SET status = 0, order_no = NULL, used_time = NULL, update_time = #{now} " +
             "WHERE order_no = #{orderNo} AND status = 1 AND deleted = 0")
     int restoreCoupon(@Param("orderNo") String orderNo, @Param("now") LocalDateTime now);
+
+    /**
+     * 某券模板已领取张数（含已使用 / 已过期，不含已逻辑删除的记录）。
+     */
+    @Select("SELECT COUNT(*) FROM t_user_coupon WHERE coupon_id = #{couponId} AND deleted = 0")
+    long countByCouponId(@Param("couponId") Long couponId);
+
+    /**
+     * 某券模板已核销张数。
+     */
+    @Select("SELECT COUNT(*) FROM t_user_coupon WHERE coupon_id = #{couponId} AND status = 1 AND deleted = 0")
+    long countUsedByCouponId(@Param("couponId") Long couponId);
 
     /**
      * 批量把已过期但状态仍为未使用的券标记为已过期（定时任务调用）。

@@ -89,6 +89,11 @@ public class VenueClientFallbackFactory implements FallbackFactory<VenueClient> 
             public Result<ReminderActivityDTO> getReminderInfo(Long activityId) {
                 return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
             }
+
+            @Override
+            public Result<java.util.Map<Long, String>> venueNames(List<Long> ids) {
+                return Result.fail(ResultCode.SYSTEM_ERROR, UNAVAILABLE);
+            }
         };
     }
 }

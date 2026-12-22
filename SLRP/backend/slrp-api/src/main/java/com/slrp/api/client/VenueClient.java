@@ -117,4 +117,10 @@ public interface VenueClient {
      */
     @GetMapping("/activity/{id}/reminder-info")
     Result<ReminderActivityDTO> getReminderInfo(@PathVariable("id") Long activityId);
+
+    /**
+     * 批量查询门店名称（id -> venueName），用户服务展示优惠券限定门店时使用。
+     */
+    @PostMapping("/venue/names")
+    Result<java.util.Map<Long, String>> venueNames(@RequestBody List<Long> ids);
 }

@@ -90,7 +90,8 @@ const ADMIN_MENU = [
   { path: '/admin/reviews', title: '评价审核', icon: 'ChatDotSquare' },
   { path: '/admin/users', title: '用户管理', icon: 'User' },
   { path: '/admin/refund-rules', title: '退改规则', icon: 'SetUp' },
-  { path: '/admin/categories', title: '品类字典', icon: 'Collection' }
+  { path: '/admin/categories', title: '品类字典', icon: 'Collection' },
+  { path: '/admin/coupons', title: '优惠券管理', icon: 'Ticket' }
 ]
 
 /**

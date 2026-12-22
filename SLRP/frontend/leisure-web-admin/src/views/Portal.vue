@@ -45,7 +45,8 @@ const ADMIN_ENTRIES = [
   { path: '/admin/refunds', title: '退款仲裁', icon: 'Money', desc: '争议退款平台介入' },
   { path: '/admin/orders', title: '全平台订单', icon: 'List', desc: '跨门店订单查询' },
   { path: '/admin/users', title: '用户管理', icon: 'User', desc: '用户列表与启用停用' },
-  { path: '/admin/refund-rules', title: '退改规则', icon: 'SetUp', desc: '阶梯退改配置' }
+  { path: '/admin/refund-rules', title: '退改规则', icon: 'SetUp', desc: '阶梯退改配置' },
+  { path: '/admin/coupons', title: '优惠券管理', icon: 'Ticket', desc: '发券、停用与领取统计' }
 ]
 
 const entries = computed(() => {

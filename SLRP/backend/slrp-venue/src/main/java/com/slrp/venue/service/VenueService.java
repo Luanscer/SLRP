@@ -145,6 +145,18 @@ public class VenueService {
                 .stream().map(Venue::getId).toList();
     }
 
+    /**
+     * 按 ID 批量查询门店名称（id -> venueName），供用户服务展示优惠券限定门店。
+     * <p>查不到的门店不出现在结果里，调用方按 null 处理即可。</p>
+     */
+    public Map<Long, String> namesByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return venueMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(Venue::getId, Venue::getVenueName));
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public Long save(VenueSaveDTO dto) {
         Merchant merchant = merchantMapper.selectById(dto.getMerchantId());

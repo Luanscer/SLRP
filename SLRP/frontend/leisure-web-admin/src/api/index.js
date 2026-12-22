@@ -178,6 +178,17 @@ export const adminOrderApi = {
   overview: (params) => http.get('/order/admin/order/overview', { params })
 }
 
+/* ==================== 管理员：优惠券模板 ==================== */
+
+export const adminCouponApi = {
+  page: (params) => http.get('/user/admin/coupon/page', { params }),
+  detail: (id) => http.get(`/user/admin/coupon/${id}`),
+  save: (data) => http.post('/user/admin/coupon/save', data),
+  changeStatus: (id, status) =>
+    http.put(`/user/admin/coupon/${id}/status`, null, { params: { status } }),
+  remove: (id) => http.delete(`/user/admin/coupon/${id}`)
+}
+
 /* ==================== 品类字典（商家与管理员都要用） ==================== */
 
 export const categoryApi = {
