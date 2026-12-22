@@ -40,10 +40,13 @@ public class MerchantApplyController {
     @Operation(summary = "查看我的入驻资料与审核状态")
     @GetMapping("/mine")
     public Result<Merchant> mine() {
-        Long merchantId = UserContext.require().getMerchantId();
-        if (merchantId == null) {
+        // 待审核时用户还没绑定 merchantId，必须按申请人 userId 查；
+        // 已通过的用户也返回其最新一条申请记录。
+        Long applicantUserId = UserContext.requireUserId();
+        Merchant merchant = merchantService.mine(applicantUserId);
+        if (merchant == null) {
             throw new BizException(ResultCode.MERCHANT_NOT_FOUND, "尚未提交入驻申请");
         }
-        return Result.success(merchantService.getById(merchantId));
+        return Result.success(merchant);
     }
 }

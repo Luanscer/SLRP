@@ -18,6 +18,7 @@
           <div class="col-title">我的</div>
           <router-link to="/orders">我的订单</router-link>
           <router-link to="/mine">个人中心</router-link>
+          <router-link to="/merchant/apply">商家入驻</router-link>
         </div>
         <div class="col">
           <div class="col-title">关于</div>

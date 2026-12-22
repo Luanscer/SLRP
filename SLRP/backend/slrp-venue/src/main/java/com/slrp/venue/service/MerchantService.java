@@ -201,4 +201,20 @@ public class MerchantService {
         }
         return merchant;
     }
+
+    /**
+     * 按申请人查最近一条入驻申请（含待审核/已驳回）。
+     * <p>申请人还没通过审核时 t_user.merchant_id 为空，不能靠 merchantId 查——
+     * 否则提交完申请再刷新页面永远显示「尚未提交」。驳回后重新提交会新增一条记录，
+     * 所以这里取最新一条（按 id 倒序）。</p>
+     */
+    public Merchant mine(Long applicantUserId) {
+        if (applicantUserId == null) {
+            return null;
+        }
+        return merchantMapper.selectOne(new LambdaQueryWrapper<Merchant>()
+                .eq(Merchant::getApplicantUserId, applicantUserId)
+                .orderByDesc(Merchant::getId)
+                .last("LIMIT 1"));
+    }
 }

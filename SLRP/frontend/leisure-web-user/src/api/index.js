@@ -37,7 +37,10 @@ http.interceptors.response.use(
           router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
         }
       }
-      ElMessage.error(body.message || '请求失败')
+      // config.silent：调用方自己处理错误，不弹全局提示（如「尚未提交入驻申请」属正常空态）
+      if (!response.config?.silent) {
+        ElMessage.error(body.message || '请求失败')
+      }
       return Promise.reject(new Error(body.message || '请求失败'))
     }
     return body
@@ -138,5 +141,11 @@ export const notificationApi = {
   page: (params) => http.get('/user/notification/page', { params }),
   markRead: (id) => http.put(`/user/notification/${id}/read`),
   markAllRead: () => http.put('/user/notification/read-all')
+}
+
+export const merchantApplyApi = {
+  apply: (data) => http.post('/venue/merchant/apply', data),
+  // 尚未提交过申请时后端返回 30010，属正常空态，不弹错误提示
+  mine: () => http.get('/venue/merchant/apply/mine', { silent: true })
 }
 

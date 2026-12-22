@@ -13,6 +13,7 @@ const routes = [
   { path: '/reviews', name: 'reviews', component: () => import('@/views/ReviewMine.vue'), meta: { title: '我的评价', auth: true } },
   { path: '/mine', name: 'mine', component: () => import('@/views/Mine.vue'), meta: { title: '个人中心', auth: true } },
   { path: '/notifications', name: 'notifications', component: () => import('@/views/Notifications.vue'), meta: { title: '消息中心', auth: true } },
+  { path: '/merchant/apply', name: 'merchantApply', component: () => import('@/views/MerchantApply.vue'), meta: { title: '商家入驻', auth: true } },
   { path: '/login', name: 'login', component: () => import('@/views/Login.vue'), meta: { title: '登录' } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
