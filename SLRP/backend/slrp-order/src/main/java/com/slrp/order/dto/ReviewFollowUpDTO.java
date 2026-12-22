@@ -17,5 +17,6 @@ public class ReviewFollowUpDTO implements Serializable {
     private String content;
 
     /** 追评晒图 URL，逗号分隔 */
+    @Size(max = 1000, message = "追评晒图地址过长，最多 1000 字")
     private String images;
 }

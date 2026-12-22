@@ -60,7 +60,9 @@ public class CouponService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Long receive(Long userId, Long couponId) {
-        Coupon coupon = couponMapper.selectById(couponId);
+        // SELECT ... FOR UPDATE 锁住券模板行：同一张券的领取被串行化，
+        // 下面的「每人限领」计数与扣库存才是并发安全的（否则两个并发请求可能都读到 0 张再各插一张）。
+        Coupon coupon = couponMapper.selectByIdForUpdate(couponId);
         if (coupon == null || coupon.getStatus() == null || coupon.getStatus() != 1) {
             throw new BizException(ResultCode.COUPON_NOT_AVAILABLE);
         }

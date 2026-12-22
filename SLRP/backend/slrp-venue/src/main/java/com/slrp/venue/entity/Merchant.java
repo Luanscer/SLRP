@@ -50,6 +50,12 @@ public class Merchant extends BaseEntity {
 
     private LocalDateTime auditTime;
 
+    /** 审核通过后申请人角色是否已绑定成功（0 否 1 是，失败可由定时任务补偿重试） */
+    private Integer roleBound;
+
+    /** 角色绑定成功时间 */
+    private LocalDateTime roleBindTime;
+
     /** 0 禁用 1 正常 */
     private Integer status;
 }

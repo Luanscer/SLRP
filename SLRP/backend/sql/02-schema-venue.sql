@@ -26,6 +26,8 @@ CREATE TABLE t_merchant
     audit_status   TINYINT         NOT NULL DEFAULT 0 COMMENT '审核状态 0待审核 1已通过 2已驳回',
     audit_remark   VARCHAR(255)             DEFAULT NULL COMMENT '审核意见',
     audit_time     DATETIME                 DEFAULT NULL COMMENT '审核时间',
+    role_bound     TINYINT         NOT NULL DEFAULT 1 COMMENT '审核通过后申请人角色是否已绑定 0否 1是',
+    role_bind_time DATETIME                 DEFAULT NULL COMMENT '角色绑定成功时间',
     status         TINYINT         NOT NULL DEFAULT 1 COMMENT '状态 0禁用 1正常',
     create_time    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

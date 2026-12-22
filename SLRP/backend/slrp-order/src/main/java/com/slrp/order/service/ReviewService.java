@@ -145,15 +145,25 @@ public class ReviewService {
         }
 
         int oldRating = review.getRating();
-        Review update = new Review();
-        update.setId(reviewId);
-        update.setRating(dto.getRating());
-        update.setContent(dto.getContent());
-        update.setImages(dto.getImages());
-        update.setAnonymous(Boolean.TRUE.equals(dto.getAnonymous()) ? 1 : 0);
-        update.setEditCount(edited + 1);
-        update.setLastEditTime(java.time.LocalDateTime.now());
-        reviewMapper.updateById(update);
+        // 条件更新：以「读到的 edit_count」作为版本号，并发修改时只有一个请求能命中，
+        // 另一个 affected=0 → 10008 提示刷新重试，避免两个并发请求都突破 3 次上限。
+        int newCount = edited + 1;
+        com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Review> update =
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Review>()
+                        .eq(Review::getId, reviewId)
+                        .eq(Review::getUserId, userId)
+                        .eq(Review::getStatus, 1)
+                        .eq(Review::getEditCount, edited)
+                        .set(Review::getRating, dto.getRating())
+                        .set(Review::getContent, dto.getContent())
+                        .set(Review::getImages, dto.getImages())
+                        .set(Review::getAnonymous, Boolean.TRUE.equals(dto.getAnonymous()) ? 1 : 0)
+                        .set(Review::getEditCount, newCount)
+                        .set(Review::getLastEditTime, java.time.LocalDateTime.now());
+        int affected = reviewMapper.update(null, update);
+        if (affected == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "评价已被修改，请刷新后重试");
+        }
 
         if (dto.getRating() != oldRating) {
             localMessageService.enqueue(LocalMessageService.BIZ_REVIEW_UPDATED, review.getOrderNo(),
@@ -190,12 +200,20 @@ public class ReviewService {
             throw new BizException(ResultCode.PARAM_ERROR, "追评内容不能为空");
         }
 
-        Review update = new Review();
-        update.setId(reviewId);
-        update.setFollowUp(dto.getContent().trim());
-        update.setFollowUpImages(dto.getImages());
-        update.setFollowUpTime(java.time.LocalDateTime.now());
-        reviewMapper.updateById(update);
+        // 条件更新：只有「还没追评」的行才会被更新，并发追评时另一个请求 affected=0 → 10008，
+        // 避免两个并发请求都写入追评（「每条评价只能追评一次」）。
+        int affected = reviewMapper.update(null,
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Review>()
+                        .eq(Review::getId, reviewId)
+                        .eq(Review::getUserId, userId)
+                        .eq(Review::getStatus, 1)
+                        .and(w -> w.isNull(Review::getFollowUp).or().eq(Review::getFollowUp, ""))
+                        .set(Review::getFollowUp, dto.getContent().trim())
+                        .set(Review::getFollowUpImages, dto.getImages())
+                        .set(Review::getFollowUpTime, java.time.LocalDateTime.now()));
+        if (affected == 0) {
+            throw new BizException(ResultCode.DATA_CONFLICT, "该评价已追评或已被修改，请刷新后重试");
+        }
         log.info("追评成功 reviewId={}", reviewId);
         return toVO(reviewMapper.selectById(reviewId));
     }

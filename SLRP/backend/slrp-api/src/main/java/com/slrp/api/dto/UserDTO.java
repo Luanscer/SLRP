@@ -34,6 +34,9 @@ public class UserDTO implements Serializable {
     /** 0 禁用 1 正常 */
     private Integer status;
 
+    /** 商家 ID（入驻审核通过后绑定） */
+    private Long merchantId;
+
     /** 会员等级 0 普通 1 银卡 2 金卡 */
     private Integer memberLevel;
 

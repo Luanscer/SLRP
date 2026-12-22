@@ -318,6 +318,7 @@ public class UserService {
                 .phone(user.getPhone())
                 .avatar(user.getAvatar())
                 .role(user.getRole())
+                .merchantId(user.getMerchantId())
                 .status(user.getStatus())
                 .memberLevel(member == null ? 0 : member.getLevel())
                 .discount(member == null || member.getDiscount() == null

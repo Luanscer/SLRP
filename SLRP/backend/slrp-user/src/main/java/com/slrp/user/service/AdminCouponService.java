@@ -99,6 +99,10 @@ public class AdminCouponService {
     public Long save(CouponSaveDTO dto) {
         validate(dto);
         Coupon existing = dto.getId() == null ? null : couponMapper.selectById(dto.getId());
+        // 传了 id 却查不到（已被删除/从未存在）不能当新建静默插入一张新券，否则管理员会误以为改的是原券。
+        if (dto.getId() != null && existing == null) {
+            throw new BizException(ResultCode.PARAM_ERROR, "优惠券不存在，请刷新后重试");
+        }
 
         if (existing == null) {
             Coupon coupon = new Coupon();
