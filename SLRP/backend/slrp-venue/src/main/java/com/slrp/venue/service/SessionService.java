@@ -358,6 +358,11 @@ public class SessionService {
         if (dto.getSessionDate().isBefore(LocalDate.now())) {
             throw new BizException(ResultCode.PARAM_ERROR, "不能创建过去日期的场次");
         }
+        // 今天的场次若开始时间已过，创建出来就是过期场次，直接拒绝；下一条留 1 分钟余量避免整点边界抖动
+        if (dto.getSessionDate().equals(LocalDate.now())
+                && !dto.getStartTime().isAfter(LocalTime.now())) {
+            throw new BizException(ResultCode.PARAM_ERROR, "不能创建开始时间已过的场次");
+        }
 
         Session session = new Session();
         BeanUtils.copyProperties(dto, session);
@@ -467,6 +472,11 @@ public class SessionService {
 
             for (SessionTemplate tpl : templates) {
                 if (tpl.getDayOfWeek() == null || tpl.getDayOfWeek() != dow) {
+                    continue;
+                }
+                // 今天的开始时间已过就跳过，避免生成创建即过期的场次
+                if (date.equals(LocalDate.now())
+                        && (tpl.getStartTime() == null || !tpl.getStartTime().isAfter(LocalTime.now()))) {
                     continue;
                 }
                 if (sessionMapper.countDuplicated(activityId, date, tpl.getStartTime()) > 0) {

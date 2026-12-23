@@ -1,6 +1,8 @@
 package com.slrp.venue.dto;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -34,10 +36,13 @@ public class SessionSaveDTO implements Serializable {
     private Integer totalSeats;
 
     @NotNull(message = "价格不能为空")
+    @DecimalMin(value = "0.00", message = "价格不能为负")
     private BigDecimal price;
 
+    @Min(value = 0, message = "最低成团人数不能为负")
     private Integer minGroupSize;
 
+    @Size(max = 255, message = "场次备注最多 255 字")
     private String remark;
 
     /** 1 开放 2 已满 3 停止 */

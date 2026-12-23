@@ -6,6 +6,7 @@ import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.context.LoginUser;
 import com.slrp.common.context.UserContext;
 import com.slrp.common.exception.BizException;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.common.result.ResultCode;
@@ -59,7 +60,7 @@ public class MerchantReviewController {
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
         List<Long> allowed = resolveScope(venueIds);
         return Result.success(reviewService.pageByVenuesAndReply(
-                allowed, activityId, replied, pageNum, pageSize));
+                allowed, activityId, replied, PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "待回复数量", description = "用于商家工作台角标，只统计未回复的评价")

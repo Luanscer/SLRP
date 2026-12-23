@@ -3,6 +3,7 @@ package com.slrp.order.controller;
 import com.slrp.common.context.LoginUser;
 import com.slrp.common.context.UserContext;
 import com.slrp.common.exception.BizException;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.common.result.ResultCode;
@@ -46,7 +47,7 @@ public class RefundController {
     @GetMapping("/page")
     public Result<PageResult<RefundVO>> page(@RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
                                              @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
-        return Result.success(refundService.pageByUser(UserContext.requireUserId(), pageNum, pageSize));
+        return Result.success(refundService.pageByUser(UserContext.requireUserId(), PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "退款单详情", description = "普通用户只能查自己的；管理员可查全部")

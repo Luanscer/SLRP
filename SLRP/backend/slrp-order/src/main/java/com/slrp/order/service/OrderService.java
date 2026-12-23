@@ -638,7 +638,8 @@ public class OrderService {
             return "仅支持预约 " + com.slrp.common.constant.CommonConstants.BOOKING_WINDOW_DAYS + " 天内的场次";
         }
         LocalDateTime start = session.resolveStartDateTime();
-        if (start != null && start.isBefore(LocalDateTime.now().plusMinutes(30))) {
+        // 距开场恰好 30 分整也不可约（与 SessionService 的判断口径一致）
+        if (start != null && !LocalDateTime.now().plusMinutes(30).isBefore(start)) {
             return "距开场不足 30 分钟，已停止预约";
         }
         int remaining = session.getRemainingSeats() == null ? 0 : session.getRemainingSeats();

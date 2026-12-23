@@ -1,6 +1,7 @@
 package com.slrp.user.controller;
 
 import com.slrp.common.context.UserContext;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.user.entity.BrowseHistory;
@@ -53,7 +54,7 @@ public class FavoriteController {
     @GetMapping("/page")
     public Result<PageResult<Favorite>> page(@RequestParam(defaultValue = "1") long pageNum,
                                              @RequestParam(defaultValue = "10") long pageSize) {
-        var page = favoriteService.page(UserContext.requireUserId(), pageNum, pageSize);
+        var page = favoriteService.page(UserContext.requireUserId(), PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize));
         return Result.success(PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(), page.getRecords()));
     }
 

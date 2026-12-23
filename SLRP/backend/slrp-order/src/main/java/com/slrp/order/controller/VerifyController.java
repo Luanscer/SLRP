@@ -3,6 +3,7 @@ package com.slrp.order.controller;
 import com.slrp.common.annotation.RequireRole;
 import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.context.UserContext;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.order.dto.OrderVO;
@@ -60,7 +61,7 @@ public class VerifyController {
             @RequestParam(value = "venueId", required = false) Long venueId,
             @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
-        return Result.success(verifyService.pageRecords(venueId, pageNum, pageSize));
+        return Result.success(verifyService.pageRecords(venueId, PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "待核销订单列表", description = "商家到店当天要核销的订单")

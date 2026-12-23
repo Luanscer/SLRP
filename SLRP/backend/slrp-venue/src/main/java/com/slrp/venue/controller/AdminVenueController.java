@@ -7,6 +7,7 @@ import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.venue.dto.ActivityQuery;
+import com.slrp.venue.dto.RefundRuleSaveDTO;
 import com.slrp.venue.dto.ActivityVO;
 import com.slrp.venue.dto.VenueQuery;
 import com.slrp.venue.dto.VenueVO;
@@ -19,6 +20,8 @@ import com.slrp.venue.service.MerchantService;
 import com.slrp.venue.service.RefundRuleService;
 import com.slrp.venue.service.VenueService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import org.springframework.beans.BeanUtils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -126,7 +129,9 @@ public class AdminVenueController {
 
     @Operation(summary = "新增 / 修改退改规则")
     @PostMapping("/refund-rule/save")
-    public Result<Long> saveRefundRule(@RequestBody RefundRule rule) {
+    public Result<Long> saveRefundRule(@Valid @RequestBody RefundRuleSaveDTO dto) {
+        RefundRule rule = new RefundRule();
+        BeanUtils.copyProperties(dto, rule);
         return Result.success(refundRuleService.saveRule(rule));
     }
 }

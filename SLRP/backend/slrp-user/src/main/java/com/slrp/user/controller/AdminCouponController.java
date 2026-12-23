@@ -2,6 +2,7 @@ package com.slrp.user.controller;
 
 import com.slrp.common.annotation.RequireRole;
 import com.slrp.common.constant.CommonConstants;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.user.dto.AdminCouponVO;
@@ -9,6 +10,7 @@ import com.slrp.user.dto.CouponSaveDTO;
 import com.slrp.user.service.AdminCouponService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,7 +40,7 @@ public class AdminCouponController {
                                                   @RequestParam(defaultValue = "10") long pageSize,
                                                   @RequestParam(required = false) String keyword,
                                                   @RequestParam(required = false) Integer status) {
-        return Result.success(adminCouponService.page(pageNum, pageSize, keyword, status));
+        return Result.success(adminCouponService.page(PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize), keyword, status));
     }
 
     @Operation(summary = "优惠券模板详情")
@@ -49,7 +51,7 @@ public class AdminCouponController {
 
     @Operation(summary = "新增 / 修改优惠券模板")
     @PostMapping("/save")
-    public Result<Long> save(@RequestBody CouponSaveDTO dto) {
+    public Result<Long> save(@Valid @RequestBody CouponSaveDTO dto) {
         return Result.success(adminCouponService.save(dto));
     }
 

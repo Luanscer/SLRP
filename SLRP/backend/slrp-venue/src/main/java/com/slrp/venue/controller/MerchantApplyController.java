@@ -4,9 +4,12 @@ import com.slrp.common.context.UserContext;
 import com.slrp.common.exception.BizException;
 import com.slrp.common.result.Result;
 import com.slrp.common.result.ResultCode;
+import com.slrp.venue.dto.MerchantApplyDTO;
 import com.slrp.venue.entity.Merchant;
 import com.slrp.venue.service.MerchantService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import org.springframework.beans.BeanUtils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +34,11 @@ public class MerchantApplyController {
 
     @Operation(summary = "提交入驻申请")
     @PostMapping
-    public Result<Long> apply(@RequestBody Merchant merchant) {
+    public Result<Long> apply(@Valid @RequestBody MerchantApplyDTO dto) {
         // 申请人身份取登录上下文，不采信请求体：审核通过后要按这个 ID 升级角色
         Long applicantUserId = UserContext.requireUserId();
+        Merchant merchant = new Merchant();
+        BeanUtils.copyProperties(dto, merchant);
         return Result.success(merchantService.apply(applicantUserId, merchant));
     }
 

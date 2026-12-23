@@ -1,6 +1,7 @@
 package com.slrp.venue.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -19,30 +20,39 @@ public class VenueSaveDTO implements Serializable {
     private Long merchantId;
 
     @NotBlank(message = "门店名称不能为空")
+    @Size(max = 100, message = "门店名称最多 100 字")
     private String venueName;
 
     @NotBlank(message = "详细地址不能为空")
+    @Size(max = 255, message = "详细地址最多 255 字")
     private String address;
 
     @NotBlank(message = "城市不能为空")
+    @Size(max = 50, message = "城市最多 50 字")
     private String city;
 
+    @Size(max = 50, message = "区县最多 50 字")
     private String district;
 
     private BigDecimal latitude;
 
     private BigDecimal longitude;
 
+    @Size(max = 20, message = "门店电话最多 20 字")
     private String phone;
 
+    @Size(max = 255, message = "封面图地址最多 255 字")
     private String coverImage;
 
+    @Size(max = 1000, message = "门店图集地址过长，最多 1000 字")
     private String images;
 
     private String description;
 
+    @Size(max = 100, message = "营业时间最多 100 字")
     private String businessHours;
 
+    @Size(max = 500, message = "设施标签最多 500 字")
     private String facilities;
 
     /** 0 待上架 1 营业中 2 已下线 */

@@ -7,6 +7,7 @@ import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.context.LoginUser;
 import com.slrp.common.context.UserContext;
 import com.slrp.common.exception.BizException;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.common.result.ResultCode;
@@ -82,9 +83,10 @@ public class MerchantOrderController {
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
         List<Long> allowed = resolveScope(null);
         if (allowed.isEmpty()) {
-            return Result.success(PageResult.empty(pageNum, pageSize));
+            return Result.success(PageResult.empty(PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
         }
-        return Result.success(refundService.pageForAuditInVenues(allowed, status, pageNum, pageSize));
+        return Result.success(refundService.pageForAuditInVenues(allowed, status,
+                PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "退款审核", description = "通过则退款并归还名额；驳回则订单回到待使用")

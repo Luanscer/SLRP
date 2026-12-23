@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -26,6 +27,7 @@ public class OrderCreateDTO implements Serializable {
     private Integer peopleCount;
 
     @NotBlank(message = "联系人不能为空")
+    @Size(max = 50, message = "联系人最多 50 字")
     private String contactName;
 
     @NotBlank(message = "联系电话不能为空")
@@ -35,6 +37,7 @@ public class OrderCreateDTO implements Serializable {
     /** 用户券 ID，可为空 */
     private Long userCouponId;
 
+    @Size(max = 255, message = "备注最多 255 字")
     private String remark;
 
     /** 是否参与拼场（当项目设置了最低成团人数时才有效） */

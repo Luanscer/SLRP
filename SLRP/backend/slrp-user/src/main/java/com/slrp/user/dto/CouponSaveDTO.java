@@ -1,5 +1,7 @@
 package com.slrp.user.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -11,6 +13,8 @@ public class CouponSaveDTO {
     /** 为空表示新增，否则为修改 */
     private Long id;
 
+    @NotBlank(message = "券名称不能为空")
+    @Size(max = 100, message = "券名称最多 100 个字")
     private String title;
 
     /** 1 满减 2 折扣 */
@@ -39,5 +43,6 @@ public class CouponSaveDTO {
     /** 0 停用 1 启用 */
     private Integer status;
 
+    @Size(max = 255, message = "备注最多 255 字")
     private String remark;
 }

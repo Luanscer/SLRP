@@ -2,6 +2,7 @@ package com.slrp.user.controller;
 
 import com.slrp.common.annotation.RequireRole;
 import com.slrp.common.constant.CommonConstants;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.user.entity.User;
@@ -34,7 +35,7 @@ public class AdminUserController {
                                          @RequestParam(defaultValue = "10") long pageSize,
                                          @RequestParam(required = false) String keyword,
                                          @RequestParam(required = false) Integer status) {
-        var page = userService.page(pageNum, pageSize, keyword, status);
+        var page = userService.page(PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize), keyword, status);
         return Result.success(PageResult.of(page.getCurrent(), page.getSize(), page.getTotal(), page.getRecords()));
     }
 

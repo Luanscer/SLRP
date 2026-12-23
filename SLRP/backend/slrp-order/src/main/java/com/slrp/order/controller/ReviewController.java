@@ -1,6 +1,7 @@
 package com.slrp.order.controller;
 
 import com.slrp.common.context.UserContext;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.order.dto.ReviewCreateDTO;
@@ -46,7 +47,7 @@ public class ReviewController {
             @PathVariable("activityId") Long activityId,
             @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
-        return Result.success(reviewService.pageByActivity(activityId, pageNum, pageSize));
+        return Result.success(reviewService.pageByActivity(activityId, PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "门店评价列表")
@@ -55,7 +56,7 @@ public class ReviewController {
             @PathVariable("venueId") Long venueId,
             @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
-        return Result.success(reviewService.pageByVenue(venueId, pageNum, pageSize));
+        return Result.success(reviewService.pageByVenue(venueId, PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "修改评价", description = "仅本人可修改，发布后 30 天内、最多修改 3 次")

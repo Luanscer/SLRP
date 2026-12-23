@@ -3,6 +3,7 @@ package com.slrp.order.controller;
 import com.slrp.common.annotation.RequireRole;
 import com.slrp.common.constant.CommonConstants;
 import com.slrp.common.context.UserContext;
+import com.slrp.common.result.PageQuery;
 import com.slrp.common.result.PageResult;
 import com.slrp.common.result.Result;
 import com.slrp.order.dto.OrderQuery;
@@ -59,7 +60,8 @@ public class AdminOrderController {
             @RequestParam(value = "status", required = false) Integer status,
             @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
-        return Result.success(refundService.pageForAudit(venueId, status, pageNum, pageSize));
+        return Result.success(refundService.pageForAudit(venueId, status,
+                PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "退款仲裁", description = "平台介入：通过或驳回商家未处理的退款申请")
@@ -79,7 +81,8 @@ public class AdminOrderController {
             @RequestParam(value = "status", required = false) Integer status,
             @RequestParam(value = "pageNum", defaultValue = "1") long pageNum,
             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
-        return Result.success(reviewService.pageAll(venueId, activityId, status, pageNum, pageSize));
+        return Result.success(reviewService.pageAll(venueId, activityId, status,
+                PageQuery.safePageNum(pageNum), PageQuery.safePageSize(pageSize)));
     }
 
     @Operation(summary = "隐藏/恢复评价", description = "status=1 正常展示，0 隐藏")

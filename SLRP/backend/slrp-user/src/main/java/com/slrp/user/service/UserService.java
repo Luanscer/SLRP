@@ -198,7 +198,13 @@ public class UserService {
             user.setGender(dto.getGender());
         }
         if (dto.getBirthday() != null && !dto.getBirthday().isBlank()) {
-            user.setBirthday(java.time.LocalDate.parse(dto.getBirthday()));
+            java.time.LocalDate birthday;
+            try {
+                birthday = java.time.LocalDate.parse(dto.getBirthday());
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new BizException(ResultCode.PARAM_ERROR, "生日不是有效日期，应为 yyyy-MM-dd");
+            }
+            user.setBirthday(birthday);
         }
         userMapper.updateById(user);
         return user;
